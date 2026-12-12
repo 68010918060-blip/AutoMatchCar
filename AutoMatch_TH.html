@@ -1,0 +1,910 @@
+<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body style="margin:0"><title>AutoMatch TH</title>
+<meta name="claude:search" content="เว็บแอปจับคู่รถยนต์ Toyota, Honda และ Mazda จากเงินเดือนและภาระหนี้ คำนวณค่างวดสูงสุดที่ผ่อนไหว จัดอันดับรถตามคะแนนจับคู่ เปรียบเทียบได้ 3 คัน บันทึกผลและนำเข้า/ส่งออกไฟล์ Excel. Car matching and installment calculator, car finance affordability tool, Thai.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script>
+tailwind.config = {
+  theme: { extend: {
+    fontFamily: { sans: ['Prompt', 'Noto Sans Thai', 'system-ui', 'sans-serif'] },
+    colors: {
+      bg: 'var(--bg)', surface: 'var(--surface)', surface2: 'var(--surface2)', fg: 'var(--fg)', muted: 'var(--muted)',
+      line: 'var(--line)', accent: 'var(--accent)', 'on-accent': 'var(--on-accent)', 'accent-soft': 'var(--accent-soft)',
+      good: 'var(--good)', 'good-bg': 'var(--good-bg)', warn: 'var(--warn)', 'warn-bg': 'var(--warn-bg)',
+      bad: 'var(--bad)', 'bad-bg': 'var(--bad-bg)', nav: 'var(--nav)', 'nav-fg': 'var(--nav-fg)'
+    }
+  } }
+};
+</script>
+<style>
+/* Layout: sticky navy bar, auth landing with dataset facts, then a two-column workspace (finance form | ranked car grid). */
+:root{
+  --bg:#F8FAFC; --surface:#FFFFFF; --surface2:#F1F5F9; --fg:#0F172A; --muted:#51607A; --line:#DDE5EF;
+  --accent:#2563EB; --on-accent:#FFFFFF; --accent-soft:#DBE8FF;
+  --good:#15803D; --good-bg:#DCFCE7; --warn:#92600A; --warn-bg:#FEF3C7; --bad:#B91C1C; --bad-bg:#FEE2E2;
+  --nav:#0F172A; --nav-fg:#F8FAFC;
+  --font: 'Prompt','Noto Sans Thai',system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0A1120; --surface:#111B30; --surface2:#17233C; --fg:#E7EDF8; --muted:#9BA9C2; --line:#25344F;
+    --accent:#5B9BFF; --on-accent:#06101F; --accent-soft:#18305A;
+    --good:#4ADE80; --good-bg:#0F2E1C; --warn:#FBBF24; --warn-bg:#35290A; --bad:#F87171; --bad-bg:#3A1515;
+    --nav:#060B16; --nav-fg:#E7EDF8; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0A1120; --surface:#111B30; --surface2:#17233C; --fg:#E7EDF8; --muted:#9BA9C2; --line:#25344F;
+  --accent:#5B9BFF; --on-accent:#06101F; --accent-soft:#18305A;
+  --good:#4ADE80; --good-bg:#0F2E1C; --warn:#FBBF24; --warn-bg:#35290A; --bad:#F87171; --bad-bg:#3A1515;
+  --nav:#060B16; --nav-fg:#E7EDF8; color-scheme:dark;
+}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:15px;line-height:1.6;}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:60;background:var(--nav);}
+.gut{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));}
+.wrap{max-width:1280px;margin:0 auto;}
+.topbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:50;background:var(--nav);color:var(--nav-fg);}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;border-radius:.5rem;padding:.5rem .9rem;font-weight:500;font-size:.9rem;line-height:1.3;border:1px solid transparent;cursor:pointer;transition:background .15s,border-color .15s,opacity .15s;}
+.btn:focus-visible,.chip:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+.btn-primary{background:var(--accent);color:var(--on-accent);}
+.btn-primary:hover{opacity:.9;}
+.btn-line{background:var(--surface);color:var(--fg);border-color:var(--line);}
+.btn-line:hover{background:var(--surface2);}
+.btn-nav{background:transparent;color:var(--nav-fg);border-color:rgba(148,163,184,.35);}
+.btn-nav:hover{background:rgba(148,163,184,.16);}
+.btn-nav.on{background:rgba(148,163,184,.22);}
+.btn-danger{background:var(--bad-bg);color:var(--bad);border-color:transparent;}
+.btn-sm{padding:.35rem .65rem;font-size:.82rem;}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:.75rem;}
+.field{width:100%;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:.5rem;padding:.5rem .75rem;font-size:.95rem;font-family:inherit;}
+.lbl{display:block;font-size:.8rem;font-weight:500;color:var(--muted);margin-bottom:.25rem;}
+.chip{display:inline-flex;align-items:center;gap:.35rem;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:999px;padding:.3rem .8rem;font-size:.84rem;cursor:pointer;}
+.chip[aria-pressed="true"],.chip.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent);}
+.pill{display:inline-flex;align-items:center;gap:.4rem;border-radius:999px;padding:.15rem .65rem;font-size:.78rem;font-weight:600;}
+.pill i.dot{width:.55rem;height:.55rem;border-radius:50%;background:currentColor;display:inline-block;}
+.s-green{background:var(--good-bg);color:var(--good);}
+.s-yellow{background:var(--warn-bg);color:var(--warn);}
+.s-red{background:var(--bad-bg);color:var(--bad);}
+.eyebrow{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;}
+.clamp2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+[hidden]{display:none!important;}
+.thumb{background:linear-gradient(135deg,var(--surface2),var(--accent-soft));aspect-ratio:16/6;max-width:100%;}
+.overlay{position:fixed;inset:0;z-index:80;background:rgba(2,8,23,.55);display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));}
+.panel{background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:.9rem;width:100%;margin:auto;}
+.toasts{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 84px);z-index:90;display:flex;flex-direction:column;align-items:center;gap:.5rem;pointer-events:none;padding:0 max(16px,env(safe-area-inset-left,0px));}
+.toast{background:var(--nav);color:var(--nav-fg);padding:.55rem 1rem;border-radius:.6rem;font-size:.88rem;box-shadow:0 6px 24px rgba(0,0,0,.25);max-width:min(92vw,460px);}
+.cmpbar{position:fixed;left:0;right:0;bottom:0;z-index:55;background:var(--nav);color:var(--nav-fg);padding-top:.6rem;padding-bottom:calc(.6rem + env(safe-area-inset-bottom,0px));}
+.tbl{border-collapse:collapse;width:100%;min-width:560px;}
+.tbl th,.tbl td{padding:.6rem .75rem;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;font-size:.9rem;}
+.tbl th{color:var(--muted);font-weight:500;width:130px;}
+.best{background:var(--good-bg);}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:.5rem;overflow:hidden;background:var(--surface);}
+.seg button{padding:.4rem .9rem;font-size:.9rem;color:var(--fg);background:transparent;border:0;cursor:pointer;font-family:inherit;}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);}
+.seg button+button{border-left:1px solid var(--line);}
+.car{transition:border-color .15s,box-shadow .15s;}
+.car:hover{border-color:var(--accent);box-shadow:0 10px 28px rgba(15,23,42,.10);}
+.topbar{border-bottom:1px solid rgba(148,163,184,.18);}
+.field:focus{border-color:var(--accent);}
+.unit{position:absolute;right:.75rem;top:50%;transform:translateY(-50%);font-size:.78rem;color:var(--muted);pointer-events:none;}
+.sec{display:flex;align-items:center;gap:.5rem;font-weight:600;font-size:1.05rem;}
+.meter{position:relative;height:.5rem;border-radius:999px;overflow:hidden;display:flex;background:var(--surface);}
+.meter i{display:block;height:100%;}
+.mk{position:absolute;top:-3px;width:4px;height:calc(.5rem + 6px);border-radius:2px;background:var(--fg);box-shadow:0 0 0 2px var(--surface2);transform:translateX(-50%);}
+.mscale{display:flex;justify-content:space-between;font-size:.66rem;color:var(--muted);margin-top:.25rem;}
+input[type=range]{width:100%;accent-color:var(--accent);margin-top:.5rem;}
+.stat{background:var(--surface2);border-radius:.6rem;padding:.6rem .8rem;min-width:0;}
+.stat dt{font-size:.72rem;color:var(--muted);}
+.stat dd{font-weight:600;font-size:1.15rem;line-height:1.3;}
+[data-lucide]{width:1.05em;height:1.05em;flex:none;}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;}}
+</style>
+<script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<header class="topbar">
+  <div class="gut"><div class="wrap flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5" id="navInner"></div></div>
+</header>
+<main class="gut"><div class="wrap py-6 sm:py-8" id="app"></div></main>
+<footer class="gut"><div class="wrap pb-28 pt-2 text-xs text-muted border-t border-line"><p class="pt-4">ข้อมูลรถอ้างอิงจากไฟล์ Car_Matching_Full_Database_v2.xlsx · ค่างวดเป็นการประมาณการด้วยดอกเบี้ยคงที่ 2.75% ต่อปี ไม่ใช่ข้อเสนอสินเชื่อจริง · ข้อมูลทั้งหมดเก็บในเบราว์เซอร์นี้</p></div></footer>
+<div id="cmpHost"></div>
+<div id="modalHost"></div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script>
+const SEED = {"users":[{"user_id":"USR-001","full_name":"กิตติพงศ์ วัฒนากูล","email":"kittipong.w@example.com","password_hash":"$2b$12$K9x8mN2pL4qR7sT1vW3yZuA5bC6dE8fG0hI2jK4lM6nO8pQ0rS2tU","phone":"081-234-5678","created_at":"2026-10-01 09:15:22"},{"user_id":"USR-002","full_name":"ณัฐธิดา เจริญสุข","email":"natthida.j@example.com","password_hash":"$2b$12$P1q2R3s4T5u6V7w8X9y0ZaB1cD2eF3gH4iJ5kL6mN7oP8qR9sT0uV","phone":"089-876-5432","created_at":"2026-10-05 14:30:10"},{"user_id":"USR-003","full_name":"ธนากร สิริโชติ","email":"thanakorn.s@example.com","password_hash":"$2b$12$M9n8B7v6C5x4Z3a2S1d0FgH9jK8lP7oI6uY5tR4eW3qA2sD1fG0hJ","phone":"092-345-6789","created_at":"2026-10-12 11:05:45"},{"user_id":"USR-004","full_name":"ปิยะพร วงศ์สุวรรณ","email":"piyaporn.w@example.com","password_hash":"$2b$12$L0k9J8h7G6f5D4s3A2p1OiU9yT8rE7wQ6aS5dF4gH3jK2lZ1xC0vB","phone":"086-555-1234","created_at":"2026-10-18 16:45:00"},{"user_id":"USR-005","full_name":"ศุภชัย รัตนไพศาล","email":"supachai.r@example.com","password_hash":"$2b$12$Z1x2C3v4B5n6M7a8S9d0FgH1jK2lP3oI4uY5tR6eW7qA8sD9fG0hJ","phone":"095-999-8877","created_at":"2026-11-02 10:20:33"},{"user_id":"USR-006","full_name":"ชลธิชา อินทรกำแหง","email":"chonthicha.i@example.com","password_hash":"$2b$12$Q1w2E3r4T5y6U7i8O9p0AsD1fG2hJ3kL4zX5cV6bN7mQ8wE9rT0yU","phone":"084-321-9876","created_at":"2026-11-10 19:12:05"},{"user_id":"USR-007","full_name":"วรพล บุญญฤทธิ์","email":"worapol.b@example.com","password_hash":"$2b$12$A9s8D7f6G5h4J3k2L1z0XcV9bN8mQ7wE6rT5yU4iO3pA2sD1fG0hJ","phone":"091-777-4321","created_at":"2026-11-22 13:50:18"},{"user_id":"USR-008","full_name":"พิมพ์ชนก แก้วมณี","email":"pimchanok.k@example.com","password_hash":"$2b$12$E5r4T3y2U1i0O9p8A7s6DfG5hJ4kL3zX2cV1bN0mQ9wE8rT7yU6iO","phone":"088-444-5656","created_at":"2026-12-01 08:40:59"}],"user_preferences":[{"pref_id":"PREF-001","user_id":"USR-001","monthly_income":28000,"existing_debt":0,"down_payment_budget":100000,"preferred_body_type":"Eco Car / Sedan","usage_style":"ประหยัดน้ำมัน, ขับในเมืองคล่องตัว","fuel_preference":"น้ำมันล้วน (เบนซิน)","installment_months":72},{"pref_id":"PREF-002","user_id":"USR-002","monthly_income":45000,"existing_debt":5000,"down_payment_budget":180000,"preferred_body_type":"SUV / Crossover","usage_style":"ประหยัดน้ำมัน, ขับในเมืองคล่องตัว","fuel_preference":"ไฮบริด (HEV / e:HEV)","installment_months":72},{"pref_id":"PREF-003","user_id":"USR-003","monthly_income":65000,"existing_debt":12000,"down_payment_budget":250000,"preferred_body_type":"Sedan","usage_style":"ขับสนุกช่วงล่างแน่น","fuel_preference":"ไม่จำกัด","installment_months":72},{"pref_id":"PREF-004","user_id":"USR-004","monthly_income":35000,"existing_debt":3000,"down_payment_budget":120000,"preferred_body_type":"MPV 7 ที่นั่ง","usage_style":"เน้นครอบครัว/บรรทุก","fuel_preference":"น้ำมันล้วน (เบนซิน)","installment_months":72},{"pref_id":"PREF-005","user_id":"USR-005","monthly_income":85000,"existing_debt":15000,"down_payment_budget":350000,"preferred_body_type":"SUV / Crossover","usage_style":"ขับสนุกช่วงล่างแน่น, เน้นครอบครัว/บรรทุก","fuel_preference":"ไม่จำกัด","installment_months":72},{"pref_id":"PREF-006","user_id":"USR-006","monthly_income":25000,"existing_debt":0,"down_payment_budget":80000,"preferred_body_type":"Eco Car / Hatchback","usage_style":"ประหยัดน้ำมัน, ขับในเมืองคล่องตัว","fuel_preference":"น้ำมันล้วน (เบนซิน)","installment_months":72},{"pref_id":"PREF-007","user_id":"USR-007","monthly_income":50000,"existing_debt":8000,"down_payment_budget":150000,"preferred_body_type":"รถกระบะ","usage_style":"เน้นครอบครัว/บรรทุก","fuel_preference":"น้ำมันล้วน (ดีเซล)","installment_months":72},{"pref_id":"PREF-008","user_id":"USR-008","monthly_income":110000,"existing_debt":20000,"down_payment_budget":400000,"preferred_body_type":"SUV / PPV 7 ที่นั่ง","usage_style":"เน้นครอบครัว/บรรทุก","fuel_preference":"ไม่จำกัด","installment_months":72}],"cars":[{"car_id":"toy-01","brand":"Toyota","model_name":"Yaris ATIV","sub_model":"1.2 Sport","price":549000,"body_type":"Eco Car / Sedan","fuel_type":"น้ำมันล้วน (เบนซิน)","seats":5,"highlights":"คุ้มค่าที่สุดในกลุ่ม ออปชันความปลอดภัยครบตั้งแต่รุ่นเริ่มต้น ศูนย์บริการเยอะ","image_url":"https://example.com/images/toyota-yaris-ativ-sport.jpg"},{"car_id":"toy-02","brand":"Toyota","model_name":"Yaris ATIV","sub_model":"1.2 Smart","price":594000,"body_type":"Eco Car / Sedan","fuel_type":"น้ำมันล้วน (เบนซิน)","seats":5,"highlights":"เพิ่มจอสัมผัส 9 นิ้ว รองรับ Apple CarPlay และระบบความปลอดภัย Toyota Safety Sense","image_url":"https://example.com/images/toyota-yaris-ativ-smart.jpg"},{"car_id":"toy-03","brand":"Toyota","model_name":"Yaris ATIV","sub_model":"1.2 Premium Luxury","price":699000,"body_type":"Eco Car / Sedan","fuel_type":"น้ำมันล้วน (เบนซิน)","seats":5,"highlights":"ภายในหรูหราเกินราคา กล้องมองรอบคัน 360 องศา ระบบช่วยขับขี่ครบครัน","image_url":"https://example.com/images/toyota-yaris-ativ-luxury.jpg"},{"car_id":"toy-04","brand":"Toyota","model_name":"Yaris Hatchback","sub_model":"1.2 Smart","price":619000,"body_type":"Eco Car / Hatchback","fuel_type":"น้ำมันล้วน (เบนซิน)","seats":5,"highlights":"คล่องตัวสูง จอดง่าย เก็บสัมภาระด้านท้ายได้ยืดหยุ่น พับเบาะเรียบได้","image_url":"https://example.com/images/toyota-yaris-hb-smart.jpg"},{"car_id":"toy-05","brand":"Toyota","model_name":"Yaris Cross","sub_model":"HEV Smart","price":789000,"body_type":"SUV / Crossover","fuel_type":"ไฮบริด (HEV)","seats":5,"highlights":"SUV ไฮบริดประหยัดน้ำมันสูงสุด ยกสูงลุยน้ำท่วมขังในเมืองได้ดี","image_url":"https://example.com/images/toyota-yaris-cross-smart.jpg"},{"car_id":"toy-06","brand":"Toyota","model_name":"Yaris Cross","sub_model":"HEV Premium Luxury","price":899000,"body_type":"SUV / Crossover","fuel_type":"ไฮบริด (HEV)","seats":5,"highlights":"หลังคา Panoramic แบบเปิด-ปิดได้ ฝาท้ายไฟฟ้า Kick Sensor กล้อง 360 องศา","image_url":"https://example.com/images/toyota-yaris-cross-luxury.jpg"},{"car_id":"toy-07","brand":"Toyota","model_name":"Corolla Altis","sub_model":"1.8 Sport","price":979000,"body_type":"Sedan","fuel_type":"น้ำมันล้วน (เบนซิน)","seats":5,"highlights":"ช่วงล่างอิสระปีกนกคู่ นุ่มหนึบ ทนทาน ดูแลรักษาง่าย เหมาะวิ่งทางไกล","image_url":"https://example.com/images/toyota-altis-sport.jpg"},{"car_id":"toy-08","brand":"Toyota","model_name":"Corolla Altis","sub_model":"HEV GR Sport","price":1129000,"body_type":"Sedan","fuel_type":"ไฮบริด (HEV)","seats":5,"highlights":"ช่วงล่างจูนพิเศษแบบ GR Sport เกาะถนนเยี่ยม ประหยัดน้ำมันทั้งในเมืองและทางไกล","image_url":"https://example.com/images/toyota-altis-gr.jpg"},{"car_id":"toy-09","brand":"Toyota","model_name":"Corolla Cross","sub_model":"HEV Premium","price":1094000,"body_type":"SUV / Crossover","fuel_type":"ไฮบริด (HEV)","seats":5,"highlights":"รถครอบครัวอเนกประสงค์ยอดนิยม ห้องโดยสารกว้างนั่งสบาย ช่วงล่างนุ่มนวล","image_url":"https://example.com/images/toyota-corolla-cross-prem.jpg"},{"car_id":"toy-10","brand":"Toyota","model_name":"Corolla Cross","sub_model":"HEV GR Sport","price":1254000,"body_type":"SUV / Crossover","fuel_type":"ไฮบริด (HEV)","seats":5,"highlights":"ชุดแต่งสปอร์ตรอบคัน ช่วงล่างปรับจูนแน่นขึ้น พร้อมออปชันความปลอดภัยจัดเต็ม","image_url":"https://example.com/images/toyota-corolla-cross-gr.jpg"},{"car_id":"toy-11","brand":"Toyota","model_name":"Veloz","sub_model":"1.5 Premium","price":875000,"body_type":"MPV 7 ที่นั่ง","fuel_type":"น้ำมันล้วน (เบนซิน)","seats":7,"highlights":"รถครอบครัว 7 ที่นั่งเบาะพับได้หลากหลายรูปแบบ แอร์เย็นทั่วคัน ดูแลรักษาง่าย","image_url":"https://example.com/images/toyota-veloz-prem.jpg"},{"car_id":"toy-12","brand":"Toyota","model_name":"Hilux Revo","sub_model":"Double Cab Prerunner 2.4 Mid AT","price":922000,"body_type":"รถกระบะ","fuel_type":"น้ำมันล้วน (ดีเซล)","seats":5,"highlights":"กระบะยกสูง 4 ประตู ทนทาน บรรทุกหนักสบาย ลุยได้ทุกสภาพถนน ขายต่อราคาไม่ตก","image_url":"https://example.com/images/toyota-revo-prerunner.jpg"},{"car_id":"toy-13","brand":"Toyota","model_name":"Fortuner","sub_model":"2.4 Leader V 2WD","price":1530000,"body_type":"SUV / PPV 7 ที่นั่ง","fuel_type":"น้ำมันล้วน (ดีเซล)","seats":7,"highlights":"รถ PPV 7 ที่นั่งโครงสร้างแกร่ง ลุยน้ำลุยทางขรุขระได้มั่นใจ เหมาะเดินทางไกลทั้งครอบครัว","image_url":"https://example.com/images/toyota-fortuner-leader.jpg"},{"car_id":"hon-01","brand":"Honda","model_name":"City","sub_model":"1.0 Turbo V","price":629000,"body_type":"Eco Car / Sedan","fuel_type":"น้ำมันล้วน (เบนซิน)","seats":5,"highlights":"เครื่องยนต์เทอร์โบอัตราเร่งดี แซงมั่นใจ ห้องโดยสารกว้างขวางที่สุดในกลุ่ม Eco Car","image_url":"https://example.com/images/honda-city-v.jpg"},{"car_id":"hon-02","brand":"Honda","model_name":"City","sub_model":"e:HEV RS","price":799000,"body_type":"Eco Car / Sedan","fuel_type":"ไฮบริด (e:HEV)","seats":5,"highlights":"ประหยัดน้ำมันสูงสุดในคลาส ขับนุ่มเงียบแบบรถไฟฟ้า มี Honda SENSING","image_url":"https://example.com/images/honda-city-ehev-rs.jpg"},{"car_id":"hon-03","brand":"Honda","model_name":"City Hatchback","sub_model":"1.0 Turbo SV","price":679000,"body_type":"Eco Car / Hatchback","fuel_type":"น้ำมันล้วน (เบนซิน)","seats":5,"highlights":"เบาะนั่ง Ultra Seat พับได้ 4 รูปแบบ ขนของชิ้นใหญ่สะดวก เครื่องแรงขับสนุก","image_url":"https://example.com/images/honda-city-hb-sv.jpg"},{"car_id":"hon-04","brand":"Honda","model_name":"City Hatchback","sub_model":"e:HEV RS","price":799000,"body_type":"Eco Car / Hatchback","fuel_type":"ไฮบริด (e:HEV)","seats":5,"highlights":"อเนกประสงค์สุดๆ พับเบาะเรียบสนิท แรงบิดมอเตอร์ไฟฟ้าทันใจ ประหยัดน้ำมันจัดจ้าน","image_url":"https://example.com/images/honda-city-hb-ehev.jpg"},{"car_id":"hon-05","brand":"Honda","model_name":"Civic","sub_model":"1.5 Turbo EL+","price":1039000,"body_type":"Sedan","fuel_type":"น้ำมันล้วน (เบนซิน)","seats":5,"highlights":"ดีไซน์สปอร์ตพรีเมียม เครื่องแรงขับสนุก ระบบความปลอดภัย Honda SENSING ครบครัน","image_url":"https://example.com/images/honda-civic-el.jpg"},{"car_id":"hon-06","brand":"Honda","model_name":"Civic","sub_model":"e:HEV RS","price":1239000,"body_type":"Sedan","fuel_type":"ไฮบริด (e:HEV)","seats":5,"highlights":"แรงและประหยัดในคันเดียว แรงบิด 315 นิวตันเมตร อัตราเร่งเทียบเท่ารถสปอร์ต","image_url":"https://example.com/images/honda-civic-ehev-rs.jpg"},{"car_id":"hon-07","brand":"Honda","model_name":"HR-V","sub_model":"e:HEV E","price":949000,"body_type":"SUV / Crossover","fuel_type":"ไฮบริด (e:HEV)","seats":5,"highlights":"SUV ทรงสปอร์ตคูเป้ รุ่นเริ่มต้นที่ได้ขุมพลังไฮบริดและ Honda SENSING ครบ","image_url":"https://example.com/images/honda-hrv-e.jpg"},{"car_id":"hon-08","brand":"Honda","model_name":"HR-V","sub_model":"e:HEV RS","price":1179000,"body_type":"SUV / Crossover","fuel_type":"ไฮบริด (e:HEV)","seats":5,"highlights":"หลังคากระจก Panoramic ฝาท้ายไฟฟ้า พวงมาลัยแปรผันอัตราทดขับสนุกขึ้น","image_url":"https://example.com/images/honda-hrv-rs.jpg"},{"car_id":"hon-09","brand":"Honda","model_name":"CR-V","sub_model":"e:HEV ES 2WD","price":1589000,"body_type":"SUV / Crossover","fuel_type":"ไฮบริด (e:HEV)","seats":5,"highlights":"SUV ครอบครัวระดับพรีเมียม ห้องโดยสารเงียบและกว้างขวาง ช่วงล่างนุ่มนวลมั่นคง","image_url":"https://example.com/images/honda-crv-es.jpg"},{"car_id":"hon-10","brand":"Honda","model_name":"BR-V","sub_model":"1.5 EL","price":973000,"body_type":"MPV 7 ที่นั่ง","fuel_type":"น้ำมันล้วน (เบนซิน)","seats":7,"highlights":"รถครอบครัว 7 ที่นั่งยกสูงสไตล์ SUV ขับง่ายทัศนวิสัยดี มีระบบ Honda SENSING","image_url":"https://example.com/images/honda-brv-el.jpg"},{"car_id":"maz-01","brand":"Mazda","model_name":"Mazda2","sub_model":"1.3 C (Sedan / Hatchback)","price":599000,"body_type":"Eco Car / Sedan","fuel_type":"น้ำมันล้วน (เบนซิน)","seats":5,"highlights":"ช่วงล่างคมและเกาะถนนที่สุดในกลุ่ม Eco Car วัสดุภายในดูหรูหราเกินราคา","image_url":"https://example.com/images/mazda2-c.jpg"},{"car_id":"maz-02","brand":"Mazda","model_name":"Mazda2","sub_model":"1.3 SP (Sedan / Hatchback)","price":730000,"body_type":"Eco Car / Sedan","fuel_type":"น้ำมันล้วน (เบนซิน)","seats":5,"highlights":"ออปชันความปลอดภัยครบทั้งเตือนมุมอับสายตา กล้อง 360 องศา และ Cruise Control","image_url":"https://example.com/images/mazda2-sp.jpg"},{"car_id":"maz-03","brand":"Mazda","model_name":"Mazda2","sub_model":"1.5 XDL (ดีเซล)","price":830000,"body_type":"Eco Car / Hatchback","fuel_type":"น้ำมันล้วน (ดีเซล)","seats":5,"highlights":"เครื่องยนต์ดีเซลเทอร์โบแรงบิดสูง 250 นิวตันเมตร ขับทางไกลเร่งแซงทันใจและประหยัดมาก","image_url":"https://example.com/images/mazda2-xdl.jpg"},{"car_id":"maz-04","brand":"Mazda","model_name":"Mazda3","sub_model":"2.0 C (Sedan / Fastback)","price":979000,"body_type":"Sedan","fuel_type":"น้ำมันล้วน (เบนซิน)","seats":5,"highlights":"เครื่องใหญ่ 2.0 ลิตรตั้งแต่รุ่นเริ่มต้น ภายในหรูหราเทียบเท่ารถยุโรป","image_url":"https://example.com/images/mazda3-c.jpg"},{"car_id":"maz-05","brand":"Mazda","model_name":"Mazda3","sub_model":"2.0 SP (Sedan / Fastback)","price":1198000,"body_type":"Sedan","fuel_type":"น้ำมันล้วน (เบนซิน)","seats":5,"highlights":"ดีไซน์ระดับรางวัล เครื่องเสียง Bose 12 ลำโพง การขับขี่เป็นหนึ่งเดียวกับคนขับ (Jinba-Ittai)","image_url":"https://example.com/images/mazda3-sp.jpg"},{"car_id":"maz-06","brand":"Mazda","model_name":"CX-3","sub_model":"2.0 Base Plus","price":830000,"body_type":"SUV / Crossover","fuel_type":"น้ำมันล้วน (เบนซิน)","seats":5,"highlights":"ครอสโอเวอร์ราคาคุ้มค่า ได้เครื่อง 2.0 ลิตร อัตราเร่งดี คล่องตัวในเมือง","image_url":"https://example.com/images/mazda-cx3-base.jpg"},{"car_id":"maz-07","brand":"Mazda","model_name":"CX-3","sub_model":"2.0 Sport Luxe","price":970000,"body_type":"SUV / Crossover","fuel_type":"น้ำมันล้วน (เบนซิน)","seats":5,"highlights":"เบาะหนังกลับ Grand Luxe Suede สปอร์ตพรีเมียม ช่วงล่างหนึบเกาะถนน","image_url":"https://example.com/images/mazda-cx3-luxe.jpg"},{"car_id":"maz-08","brand":"Mazda","model_name":"CX-30","sub_model":"2.0 C","price":989000,"body_type":"SUV / Crossover","fuel_type":"น้ำมันล้วน (เบนซิน)","seats":5,"highlights":"ครอสโอเวอร์ยอดนิยมของ Mazda ภายในพรีเมียม ขับทางไกลนิ่งมาก","image_url":"https://example.com/images/mazda-cx30-c.jpg"},{"car_id":"maz-09","brand":"Mazda","model_name":"CX-30","sub_model":"2.0 SP","price":1199000,"body_type":"SUV / Crossover","fuel_type":"น้ำมันล้วน (เบนซิน)","seats":5,"highlights":"ซันรูฟไฟฟ้า เครื่องเสียง Bose 12 ลำโพง ระบบความปลอดภัย i-Activsense ครบชุด","image_url":"https://example.com/images/mazda-cx30-sp.jpg"},{"car_id":"maz-10","brand":"Mazda","model_name":"CX-5","sub_model":"2.0 SP","price":1499000,"body_type":"SUV / Crossover","fuel_type":"น้ำมันล้วน (เบนซิน)","seats":5,"highlights":"SUV ขนาดกลางช่วงล่างอิสระ 4 ล้อที่เกาะถนนยอดเยี่ยม เหมาะเป็นรถครอบครัวสายขับทางไกล","image_url":"https://example.com/images/mazda-cx5-sp.jpg"},{"car_id":"maz-11","brand":"Mazda","model_name":"CX-8","sub_model":"2.5 SP Exclusive (6 ที่นั่ง)","price":1639000,"body_type":"MPV 7 ที่นั่ง","fuel_type":"น้ำมันล้วน (เบนซิน)","seats":7,"highlights":"SUV 3 แถวระดับพรีเมียม เบาะแถว 2 แบบ Captain Seat แยกอิสระ นั่งสบายระดับผู้บริหาร","image_url":"https://example.com/images/mazda-cx8-sp.jpg"},{"car_id":"maz-12","brand":"Mazda","model_name":"BT-50","sub_model":"Double Cab Hi-Racer 2.2 XTR AT","price":992000,"body_type":"รถกระบะ","fuel_type":"น้ำมันล้วน (ดีเซล)","seats":5,"highlights":"กระบะยกสูงดีไซน์หรูหราสไตล์ SUV ภายในนั่งสบายเหมือนรถเก๋ง ลุยงานและเดินทางไกลได้ดี","image_url":"https://example.com/images/mazda-bt50-xtr.jpg"}],"saved_matches":[{"match_id":"MCH-001","user_id":"USR-001","car_id":"toy-02","calculated_down_payment":100000,"calculated_installment":7993,"installment_months":72,"match_score":96},{"match_id":"MCH-002","user_id":"USR-001","car_id":"hon-01","calculated_down_payment":100000,"calculated_installment":8560,"installment_months":72,"match_score":92},{"match_id":"MCH-003","user_id":"USR-002","car_id":"toy-05","calculated_down_payment":180000,"calculated_installment":9854,"installment_months":72,"match_score":98},{"match_id":"MCH-004","user_id":"USR-002","car_id":"hon-07","calculated_down_payment":180000,"calculated_installment":12443,"installment_months":72,"match_score":94},{"match_id":"MCH-005","user_id":"USR-003","car_id":"maz-05","calculated_down_payment":250000,"calculated_installment":17972,"installment_months":60,"match_score":95},{"match_id":"MCH-006","user_id":"USR-003","car_id":"hon-06","calculated_down_payment":250000,"calculated_installment":16003,"installment_months":72,"match_score":91},{"match_id":"MCH-007","user_id":"USR-004","car_id":"toy-11","calculated_down_payment":120000,"calculated_installment":10718,"installment_months":84,"match_score":93},{"match_id":"MCH-008","user_id":"USR-005","car_id":"maz-09","calculated_down_payment":350000,"calculated_installment":16096,"installment_months":60,"match_score":97},{"match_id":"MCH-009","user_id":"USR-005","car_id":"toy-10","calculated_down_payment":350000,"calculated_installment":17138,"installment_months":60,"match_score":94},{"match_id":"MCH-010","user_id":"USR-006","car_id":"toy-04","calculated_down_payment":80000,"calculated_installment":7652,"installment_months":84,"match_score":95},{"match_id":"MCH-011","user_id":"USR-006","car_id":"hon-03","calculated_down_payment":80000,"calculated_installment":8504,"installment_months":84,"match_score":89},{"match_id":"MCH-012","user_id":"USR-007","car_id":"toy-12","calculated_down_payment":150000,"calculated_installment":12491,"installment_months":72,"match_score":96},{"match_id":"MCH-013","user_id":"USR-007","car_id":"maz-12","calculated_down_payment":150000,"calculated_installment":13624,"installment_months":72,"match_score":91},{"match_id":"MCH-014","user_id":"USR-008","car_id":"toy-13","calculated_down_payment":400000,"calculated_installment":21423,"installment_months":60,"match_score":97},{"match_id":"MCH-015","user_id":"USR-008","car_id":"maz-11","calculated_down_payment":400000,"calculated_installment":20048,"installment_months":72,"match_score":94}]};
+
+/* ───────── constants ───────── */
+const KEY = 'automatch_db_v1', SES = 'automatch_session_v1';
+const BRANDS = ['Toyota', 'Honda', 'Mazda'];
+const BODY_TYPES = ['ไม่จำกัด', 'Eco Car / Sedan', 'Eco Car / Hatchback', 'Sedan', 'SUV / Crossover', 'SUV / PPV 7 ที่นั่ง', 'MPV 7 ที่นั่ง', 'รถกระบะ'];
+const FUELS = ['ไม่จำกัด', 'น้ำมันล้วน (เบนซิน)', 'น้ำมันล้วน (ดีเซล)', 'ไฮบริด (HEV / e:HEV)'];
+const USAGES = ['ประหยัดน้ำมัน, ขับในเมืองคล่องตัว', 'ขับสนุกช่วงล่างแน่น', 'เน้นครอบครัว/บรรทุก'];
+const MONTHS = [60, 72, 84];
+const RATE = 0.0275;
+const STATUS = {
+  green: { label: 'ผ่อนสบาย', cls: 's-green' },
+  yellow: { label: 'ผ่อนพอดีตัว', cls: 's-yellow' },
+  red: { label: 'เกินงบแนะนำ', cls: 's-red' }
+};
+
+/* ───────── storage ───────── */
+const mem = {};
+const store = {
+  get(k) { try { const v = localStorage.getItem(k); return v === null ? (mem[k] ?? null) : v; } catch (e) { return mem[k] ?? null; } },
+  set(k, v) { mem[k] = v; try { localStorage.setItem(k, v); } catch (e) {} },
+  del(k) { delete mem[k]; try { localStorage.removeItem(k); } catch (e) {} }
+};
+const clone = o => JSON.parse(JSON.stringify(o));
+function loadDb() {
+  try { const raw = store.get(KEY); if (raw) { const d = JSON.parse(raw); if (d && d.cars && d.users) return d; } } catch (e) {}
+  const d = clone(SEED); d.leads = []; return d;
+}
+let db = loadDb();
+const persist = () => store.set(KEY, JSON.stringify(db));
+
+/* ───────── helpers ───────── */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = v => { const n = Number(String(v ?? '').replace(/,/g, '')); return Number.isFinite(n) ? n : 0; };
+const baht = n => '฿' + Math.round(n).toLocaleString('en-US');
+const pad = n => String(n).padStart(2, '0');
+const nowStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
+const icons = () => { try { window.lucide && lucide.createIcons(); } catch (e) {} };
+const carById = id => db.cars.find(c => c.car_id === id);
+const userById = id => db.users.find(u => u.user_id === id);
+function nextId(prefix, list, key) {
+  let max = 0; list.forEach(r => { const m = String(r[key] || '').match(/(\d+)$/); if (m) max = Math.max(max, Number(m[1])); });
+  return `${prefix}-${String(max + 1).padStart(3, '0')}`;
+}
+function toast(msg) {
+  const el = document.createElement('div'); el.className = 'toast'; el.textContent = msg;
+  $('#toasts').appendChild(el); setTimeout(() => el.remove(), 3200);
+}
+async function sha(text) {
+  try { if (crypto && crypto.subtle) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)); return 'sha256:' + [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); } } catch (e) {}
+  let h = 2166136261; for (const ch of text) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return 'fnv:' + (h >>> 0).toString(16);
+}
+
+/* ───────── finance + matching ───────── */
+const calcInstallment = (price, down, months) => Math.round((Math.max(price - down, 0) * (1 + RATE * (months / 12))) / months);
+const maxInstallment = p => Math.max(0, p.monthly_income * 0.40 - p.existing_debt);
+const statusOf = (inst, income) => { if (income <= 0) return 'red'; const r = inst / income; return r <= 0.30 ? 'green' : r <= 0.40 ? 'yellow' : 'red'; };
+
+const RELATED = [
+  ['Eco Car / Sedan', 'Sedan', 0.7], ['Eco Car / Sedan', 'Eco Car / Hatchback', 0.7],
+  ['SUV / Crossover', 'SUV / PPV 7 ที่นั่ง', 0.6], ['MPV 7 ที่นั่ง', 'SUV / PPV 7 ที่นั่ง', 0.6], ['MPV 7 ที่นั่ง', 'SUV / Crossover', 0.3]
+];
+function bodyScore(pref, car) {
+  if (!pref || pref === 'ไม่จำกัด' || pref === car.body_type) return 1;
+  const r = RELATED.find(([a, b]) => (a === pref && b === car.body_type) || (b === pref && a === car.body_type));
+  return r ? r[2] : 0;
+}
+const SPORT = /เทอร์โบ|สปอร์ต|เกาะถนน|ช่วงล่างแน่น|ช่วงล่างคม|ช่วงล่างหนึบ|GR|RS|แรงบิด|อัตราเร่ง|Jinba|เร่งแซง/;
+function usageScore(tags, car) {
+  const picked = USAGES.filter(t => (tags || '').includes(t));
+  if (!picked.length) return 1;
+  const hybrid = String(car.fuel_type).includes('ไฮบริด'), eco = String(car.body_type).startsWith('Eco Car');
+  const scores = picked.map(t => {
+    if (t === USAGES[0]) { const e = hybrid ? 1 : eco ? 0.9 : 0.3; const c = eco ? 1 : car.body_type === 'SUV / Crossover' ? 0.7 : car.body_type === 'Sedan' ? 0.5 : 0.2; return (e + c) / 2; }
+    if (t === USAGES[1]) return SPORT.test(car.sub_model + ' ' + car.highlights) ? 1 : 0.3;
+    const big = car.seats >= 7 || /MPV|PPV|กระบะ/.test(car.body_type);
+    return big ? 1 : /ครอบครัว|อเนกประสงค์|บรรทุก/.test(car.highlights) ? 0.7 : car.body_type === 'SUV / Crossover' ? 0.6 : 0.35;
+  });
+  return scores.reduce((a, b) => a + b, 0) / scores.length;
+}
+function fuelScore(pref, car) {
+  if (!pref || pref === 'ไม่จำกัด') return 1;
+  if (pref.includes('ไฮบริด')) return String(car.fuel_type).includes('ไฮบริด') ? 1 : 0;
+  return car.fuel_type === pref ? 1 : 0;
+}
+function budgetScore(inst, p) {
+  const cap = maxInstallment(p);
+  if (cap <= 0) return inst <= 0 ? 1 : 0;
+  const r = inst / cap;
+  if (r <= 0.75) return 1;
+  if (r <= 1) return 1 - ((r - 0.75) / 0.25) * 0.2;
+  if (r <= 1.5) return 0.8 - ((r - 1) / 0.5) * 0.8;
+  return 0;
+}
+function evaluate(car, p) {
+  const inst = calcInstallment(car.price, p.down_payment_budget, p.installment_months);
+  const score = Math.round(100 * (0.40 * budgetScore(inst, p) + 0.25 * bodyScore(p.preferred_body_type, car) + 0.20 * usageScore(p.usage_style, car) + 0.15 * fuelScore(p.fuel_preference, car)));
+  return { car, inst, ratio: p.monthly_income > 0 ? inst / p.monthly_income : null, status: statusOf(inst, p.monthly_income), score };
+}
+
+/* ───────── theme ───────── */
+try { const th = store.get('automatch_theme'); if (th === 'dark' || th === 'light') document.documentElement.dataset.theme = th; } catch (e) {}
+function toggleTheme() {
+  const cur = document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  const next = cur === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = next; store.set('automatch_theme', next);
+}
+
+/* ───────── state ───────── */
+let uid = store.get(SES);
+if (uid && !userById(uid)) uid = null;
+let view = uid ? 'dashboard' : 'auth';
+let authTab = 'login';
+let draft = null;
+let statusFilter = 'all';
+let profileOpen = false;
+let compare = [];
+let delArmed = null;
+let sortBy = 'score';
+let shown = 12;
+
+function ensurePref(userId) {
+  let p = db.user_preferences.find(x => x.user_id === userId);
+  if (!p) {
+    p = { pref_id: nextId('PREF', db.user_preferences, 'pref_id'), user_id: userId, monthly_income: 0, existing_debt: 0, down_payment_budget: 0, preferred_body_type: 'ไม่จำกัด', usage_style: '', fuel_preference: 'ไม่จำกัด', installment_months: 72, preferred_brands: BRANDS.join(',') };
+    db.user_preferences.push(p); persist();
+  }
+  return p;
+}
+function makeDraft() {
+  const p = ensurePref(uid);
+  const brands = String(p.preferred_brands || BRANDS.join(',')).split(',').map(s => s.trim()).filter(b => BRANDS.includes(b));
+  draft = {
+    monthly_income: num(p.monthly_income), existing_debt: num(p.existing_debt), down_payment_budget: num(p.down_payment_budget),
+    installment_months: MONTHS.includes(num(p.installment_months)) ? num(p.installment_months) : 72,
+    preferred_body_type: p.preferred_body_type || 'ไม่จำกัด', usage_style: p.usage_style || '', fuel_preference: p.fuel_preference || 'ไม่จำกัด',
+    preferred_brands: brands.length ? brands : BRANDS.slice()
+  };
+}
+
+/* ───────── car illustrations (generic silhouettes by body type) ───────── */
+const CAR_SHAPES = {
+  sedan: ['M10 70V62Q10 55 20 53L56 47Q74 26 102 24H140Q164 26 180 46L224 53Q232 55 232 62V70Z', 'M70 46Q82 32 102 31H126V46ZM134 31H142Q156 33 168 46H134Z'],
+  hatch: ['M10 70V62Q10 55 20 53L58 46Q76 24 104 22H166Q182 24 196 40Q216 46 228 54V70Z', 'M72 45Q84 30 104 29H124V45ZM132 29H162Q172 31 184 45H132Z'],
+  suv: ['M10 72V60Q10 52 20 50L54 44Q66 18 96 16H178Q196 18 206 40L226 48Q234 52 234 62V72Z', 'M68 43Q76 26 96 25H120V43ZM128 25H176Q188 27 196 43H128Z'],
+  mpv: ['M10 72V58Q10 50 20 48L50 44Q62 16 90 14H190Q206 16 214 40L228 48Q234 52 234 62V72Z', 'M62 43Q68 25 90 23H108V43ZM114 23H146V43H114ZM152 23H188Q198 25 204 43H152Z'],
+  pickup: ['M10 72V62Q10 54 20 52L50 47Q60 24 84 22H120Q134 24 142 44H150V50H232V72Z', 'M62 46Q68 30 84 29H112Q122 31 128 46Z']
+};
+function shapeOf(body) {
+  body = String(body || '');
+  if (body === 'รถกระบะ') return 'pickup';
+  if (/MPV/.test(body)) return 'mpv';
+  if (/SUV/.test(body)) return 'suv';
+  if (/Hatchback/.test(body)) return 'hatch';
+  return 'sedan';
+}
+function carSvg(body, style) {
+  const [b, w] = CAR_SHAPES[shapeOf(body)];
+  return `<svg viewBox="0 0 244 96" role="img" aria-label="ภาพประกอบรถแบบ ${esc(body)}" style="${style || 'width:66%;max-height:86%'}">
+    <line x1="0" y1="90" x2="244" y2="90" stroke="currentColor" stroke-opacity=".25" stroke-width="2"/>
+    <path d="${b}" fill="currentColor"/><path d="${w}" fill="var(--surface)" fill-opacity=".8"/>
+    <circle cx="58" cy="72" r="15" fill="var(--surface)" stroke="currentColor" stroke-width="5"/><circle cx="58" cy="72" r="4.5" fill="currentColor"/>
+    <circle cx="186" cy="72" r="15" fill="var(--surface)" stroke="currentColor" stroke-width="5"/><circle cx="186" cy="72" r="4.5" fill="currentColor"/></svg>`;
+}
+
+/* ───────── navbar ───────── */
+function renderNav() {
+  const u = uid && userById(uid);
+  const cnt = u ? db.saved_matches.filter(m => m.user_id === uid).length : 0;
+  let h = `<button class="flex items-center gap-2 mr-auto" data-act="home" aria-label="AutoMatch TH หน้าหลัก">
+    <span class="grid place-items-center w-8 h-8 rounded-lg bg-accent text-on-accent"><i data-lucide="gauge"></i></span>
+    <span class="font-semibold text-lg tracking-tight">AutoMatch <span class="opacity-70 font-medium">TH</span></span></button>`;
+  h += `<button class="btn btn-nav btn-sm" data-act="open-import"><i data-lucide="file-spreadsheet"></i><span class="hidden sm:inline">นำเข้าไฟล์ฐานข้อมูล (.xlsx)</span><span class="sm:hidden">นำเข้า .xlsx</span></button>`;
+  h += `<button class="btn btn-nav btn-sm" data-act="theme" aria-label="สลับโหมดสว่าง/มืด"><i data-lucide="sun-moon"></i></button>`;
+  if (u) {
+    h += `<span class="hidden md:inline text-sm opacity-80 px-1" title="${esc(u.email)}">${esc(u.full_name)}</span>`;
+    h += `<button class="btn btn-nav btn-sm ${view === 'dashboard' && profileOpen ? 'on' : ''}" data-act="nav-profile"><i data-lucide="wallet"></i><span class="hidden sm:inline">โปรไฟล์การเงิน</span><span class="sm:hidden">โปรไฟล์</span></button>`;
+    h += `<button class="btn btn-nav btn-sm ${view === 'saved' ? 'on' : ''}" data-act="nav-saved"><i data-lucide="heart"></i><span class="hidden sm:inline">ประวัติที่บันทึกไว้</span><span class="sm:hidden">ที่บันทึก</span><span class="pill bg-accent text-on-accent !py-0">${cnt}</span></button>`;
+    h += `<button class="btn btn-nav btn-sm" data-act="logout" aria-label="ออกจากระบบ"><i data-lucide="log-out"></i><span class="hidden lg:inline">ออกจากระบบ</span></button>`;
+    h += `<span class="md:hidden basis-full text-xs opacity-75 -mt-1">${esc(u.full_name)}</span>`;
+  } else {
+    h += `<button class="btn btn-primary btn-sm" data-act="go-auth"><i data-lucide="user-round"></i>เข้าสู่ระบบ / สมัครสมาชิก</button>`;
+  }
+  $('#navInner').innerHTML = h;
+}
+
+/* ───────── auth view ───────── */
+function renderAuth() {
+  const prices = db.cars.map(c => c.price);
+  const lo = prices.length ? Math.min(...prices) : 0, hi = prices.length ? Math.max(...prices) : 0;
+  const models = new Set(db.cars.map(c => c.brand + c.model_name)).size;
+  const opts = db.users.map(u => `<option value="${esc(u.user_id)}">${esc(u.user_id)} · ${esc(u.full_name)}</option>`).join('');
+  $('#app').innerHTML = `
+  <div class="grid lg:grid-cols-[1.15fr_1fr] gap-8 lg:gap-12 items-start">
+    <section class="min-w-0">
+      <p class="eyebrow">Toyota · Honda · Mazda</p>
+      <h1 class="text-3xl sm:text-4xl font-semibold leading-tight mt-2" style="text-wrap:balance">รู้ค่างวดที่ผ่อนไหว ก่อนเลือกรถ</h1>
+      <p class="text-muted mt-3 max-w-xl">ใส่เงินเดือน ภาระหนี้ และเงินดาวน์ ระบบจะเรียงรถที่เข้ากับคุณจากข้อมูล ${db.cars.length} รุ่นย่อย พร้อมค่างวดจริงและป้ายบอกว่าผ่อนสบายหรือเกินงบ</p>
+      <dl class="grid grid-cols-3 gap-3 mt-6 max-w-xl">
+        <div class="card p-3"><dt class="text-xs text-muted">รุ่นย่อยในระบบ</dt><dd class="text-2xl font-semibold tabular-nums">${db.cars.length}</dd></div>
+        <div class="card p-3"><dt class="text-xs text-muted">ตระกูลรุ่น</dt><dd class="text-2xl font-semibold tabular-nums">${models}</dd></div>
+        <div class="card p-3 min-w-0"><dt class="text-xs text-muted">ช่วงราคา</dt><dd class="text-sm font-semibold tabular-nums mt-1.5">${baht(lo)} – ${baht(hi)}</dd></div>
+      </dl>
+      <div class="card mt-6 max-w-xl p-4">
+        <p class="eyebrow mb-2">ตัวถังรถที่มีในฐานข้อมูล</p>
+        <div class="grid grid-cols-5 gap-2 text-accent">
+          ${[['Eco Car / Sedan', 'ซีดาน'], ['Eco Car / Hatchback', 'แฮตช์แบ็ก'], ['SUV / Crossover', 'SUV'], ['MPV 7 ที่นั่ง', 'MPV'], ['รถกระบะ', 'กระบะ']].map(([b, l]) => `<div class="text-center min-w-0"><div class="rounded-lg bg-surface2 py-2 grid place-items-center">${carSvg(b, 'width:86%')}</div><p class="text-[11px] text-muted mt-1 truncate">${l}</p></div>`).join('')}
+        </div>
+      </div>
+      <div class="card p-4 mt-4 max-w-xl">
+        <p class="eyebrow">วิธีคำนวณ</p>
+        <p class="mt-1.5 text-sm"><span class="font-medium">ค่างวดสูงสุดที่แนะนำ</span> = (เงินเดือน × 40%) − ภาระผ่อนเดิม</p>
+        <p class="mt-1 text-sm text-muted">ค่างวดจริง = (ราคารถ − เงินดาวน์) × (1 + 2.75% × ปี) ÷ จำนวนเดือน</p>
+        <div class="flex flex-wrap gap-2 mt-3">
+          <span class="pill s-green"><i class="dot"></i>ผ่อนสบาย ≤ 30%</span>
+          <span class="pill s-yellow"><i class="dot"></i>ผ่อนพอดีตัว 31–40%</span>
+          <span class="pill s-red"><i class="dot"></i>เกินงบแนะนำ &gt; 40%</span>
+        </div>
+      </div>
+    </section>
+    <section class="card p-5 sm:p-6 min-w-0">
+      <div class="seg w-full mb-5" role="tablist">
+        <button class="flex-1" role="tab" aria-pressed="${authTab === 'login'}" data-act="tab-login">เข้าสู่ระบบ</button>
+        <button class="flex-1" role="tab" aria-pressed="${authTab === 'register'}" data-act="tab-register">สมัครสมาชิก</button>
+      </div>
+      ${authTab === 'login' ? `
+      <form id="loginForm" class="grid gap-3" novalidate>
+        <div><label class="lbl" for="l_email">อีเมล</label><input class="field" id="l_email" type="email" autocomplete="email" placeholder="you@example.com"></div>
+        <div><label class="lbl" for="l_pass">รหัสผ่าน</label><input class="field" id="l_pass" type="password" autocomplete="current-password"></div>
+        <p id="authErr" class="text-sm text-bad" role="alert" hidden></p>
+        <button class="btn btn-primary" type="submit"><i data-lucide="log-in"></i>เข้าสู่ระบบ</button>
+      </form>` : `
+      <form id="regForm" class="grid gap-3" novalidate>
+        <div><label class="lbl" for="r_name">ชื่อ-นามสกุล</label><input class="field" id="r_name" autocomplete="name"></div>
+        <div class="grid sm:grid-cols-2 gap-3">
+          <div><label class="lbl" for="r_email">อีเมล</label><input class="field" id="r_email" type="email" autocomplete="email"></div>
+          <div><label class="lbl" for="r_phone">เบอร์โทร</label><input class="field" id="r_phone" type="tel" autocomplete="tel" placeholder="08x-xxx-xxxx"></div>
+        </div>
+        <div><label class="lbl" for="r_pass">รหัสผ่าน (อย่างน้อย 6 ตัวอักษร)</label><input class="field" id="r_pass" type="password" autocomplete="new-password"></div>
+        <p id="authErr" class="text-sm text-bad" role="alert" hidden></p>
+        <button class="btn btn-primary" type="submit"><i data-lucide="user-plus"></i>สมัครสมาชิก</button>
+        <p class="text-xs text-muted">ระบบสร้างแถวใหม่ในตาราง users และ user_preferences ให้อัตโนมัติ แล้วพาไปกรอกข้อมูลการเงิน</p>
+      </form>`}
+      <div class="flex items-center gap-3 my-5 text-xs text-muted"><span class="flex-1 h-px bg-line"></span>หรือ<span class="flex-1 h-px bg-line"></span></div>
+      <button class="btn btn-line w-full" data-act="sample-login" data-uid="USR-001"><i data-lucide="flask-conical"></i>ทดลองเข้าสู่ระบบด้วยบัญชีตัวอย่าง (USR-001)</button>
+      <div class="mt-3"><label class="lbl" for="otherUser">หรือเลือกบัญชีตัวอย่างอื่นจากไฟล์ข้อมูล</label>
+        <div class="flex gap-2"><select class="field" id="otherUser">${opts}</select><button class="btn btn-line shrink-0 whitespace-nowrap" data-act="sample-other">เข้าใช้</button></div></div>
+    </section>
+  </div>`;
+}
+
+async function doLogin() {
+  const email = $('#l_email').value.trim().toLowerCase(), pass = $('#l_pass').value;
+  const err = m => { const e = $('#authErr'); e.textContent = m; e.hidden = false; };
+  if (!email || !pass) return err('กรอกอีเมลและรหัสผ่านให้ครบ');
+  const u = db.users.find(x => String(x.email).toLowerCase() === email);
+  if (!u) return err('ไม่พบอีเมลนี้ในระบบ ลองสมัครสมาชิก หรือใช้บัญชีตัวอย่าง');
+  if (String(u.password_hash).startsWith('$2')) return err('บัญชีนี้มาจากไฟล์ข้อมูลตัวอย่างที่เข้ารหัสแบบ bcrypt ซึ่งตรวจสอบในเบราว์เซอร์ไม่ได้ ใช้ปุ่มบัญชีตัวอย่างด้านล่างแทน');
+  if ((await sha(pass)) !== u.password_hash) return err('รหัสผ่านไม่ถูกต้อง');
+  loginAs(u.user_id);
+}
+async function doRegister() {
+  const name = $('#r_name').value.trim(), email = $('#r_email').value.trim().toLowerCase(), phone = $('#r_phone').value.trim(), pass = $('#r_pass').value;
+  const err = m => { const e = $('#authErr'); e.textContent = m; e.hidden = false; };
+  if (!name || !email || !phone || !pass) return err('กรอกข้อมูลให้ครบทุกช่อง');
+  if (!/^\S+@\S+\.\S+$/.test(email)) return err('รูปแบบอีเมลไม่ถูกต้อง');
+  if (pass.length < 6) return err('รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร');
+  if (db.users.some(x => String(x.email).toLowerCase() === email)) return err('อีเมลนี้มีบัญชีอยู่แล้ว');
+  const user = { user_id: nextId('USR', db.users, 'user_id'), full_name: name, email, password_hash: await sha(pass), phone, created_at: nowStr() };
+  db.users.push(user); ensurePref(user.user_id); persist();
+  loginAs(user.user_id, true);
+  toast('สมัครสมาชิกสำเร็จ กรอกข้อมูลการเงินเพื่อเริ่มจับคู่รถ');
+}
+function loginAs(id, openForm) {
+  uid = id; store.set(SES, id); compare = []; statusFilter = 'all'; view = 'dashboard'; makeDraft();
+  profileOpen = !!openForm; render(); window.scrollTo(0, 0);
+}
+
+/* ───────── dashboard ───────── */
+const selOpts = (list, cur) => { const l = list.includes(cur) || !cur ? list : [...list, cur]; return l.map(v => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(v)}</option>`).join(''); };
+
+function renderDashboard() {
+  const savedPref = ensurePref(uid);
+  $('#app').innerHTML = `
+  <div class="grid lg:grid-cols-[340px_minmax(0,1fr)] gap-6 items-start">
+    <aside class="lg:sticky lg:top-20 min-w-0">
+      <button class="btn btn-line w-full lg:hidden mb-3" data-act="toggle-profile" aria-expanded="${profileOpen}"><i data-lucide="sliders-horizontal"></i>ปรับข้อมูลการเงินและความต้องการ</button>
+      <form id="prefForm" class="card p-4 sm:p-5 grid gap-4 ${profileOpen ? 'block' : 'hidden'} lg:grid" novalidate>
+        <div class="flex items-center justify-between gap-2"><h2 class="font-semibold">ข้อมูลการเงินและความต้องการ</h2><span id="dirtyTag" class="pill s-yellow" hidden>ยังไม่บันทึก</span></div>
+        <div><label class="lbl" for="f_income">เงินเดือนต่อเดือน</label><div class="relative"><input class="field tabular-nums pr-14" id="f_income" type="number" min="0" step="500" inputmode="numeric" value="${draft.monthly_income}"><span class="unit">บาท</span></div></div>
+        <div><label class="lbl" for="f_debt">ภาระผ่อนเดิมต่อเดือน</label><div class="relative"><input class="field tabular-nums pr-14" id="f_debt" type="number" min="0" step="500" inputmode="numeric" value="${draft.existing_debt}"><span class="unit">บาท</span></div></div>
+        <div><label class="lbl" for="f_down">งบเงินดาวน์ (บาท)</label><div class="relative"><input class="field tabular-nums pr-14" id="f_down" type="number" min="0" step="10000" inputmode="numeric" value="${draft.down_payment_budget}"><span class="unit">บาท</span></div>
+          <input type="range" id="f_down_r" min="0" max="${Math.max(600000, draft.down_payment_budget)}" step="10000" value="${draft.down_payment_budget}" aria-label="ปรับเงินดาวน์">
+          <div class="mscale tabular-nums"><span>฿0</span><span>฿${Math.round(Math.max(600000, draft.down_payment_budget) / 1000)}k</span></div></div>
+        <div><span class="lbl">ระยะเวลาผ่อน</span><div class="seg" id="f_months">${MONTHS.map(m => `<button type="button" data-act="set-months" data-m="${m}" aria-pressed="${draft.installment_months === m}">${m} เดือน</button>`).join('')}</div></div>
+        <div><label class="lbl" for="f_body">ประเภทรถที่สนใจ</label><select class="field" id="f_body">${selOpts(BODY_TYPES, draft.preferred_body_type)}</select></div>
+        <fieldset><legend class="lbl">สไตล์การใช้งาน</legend><div class="grid gap-1.5">
+          ${USAGES.map((t, i) => `<label class="flex items-start gap-2 text-sm cursor-pointer"><input type="checkbox" class="mt-1.5 accent-[var(--accent)]" id="f_use${i}" data-use="${i}" ${draft.usage_style.includes(t) ? 'checked' : ''}><span>${esc(t)}</span></label>`).join('')}
+        </div></fieldset>
+        <div><label class="lbl" for="f_fuel">ระบบเชื้อเพลิง</label><select class="field" id="f_fuel">${selOpts(FUELS, draft.fuel_preference)}</select></div>
+        <div><span class="lbl">แบรนด์</span><div class="flex flex-wrap gap-2" id="f_brands">${BRANDS.map(b => `<button type="button" class="chip" data-act="toggle-brand" data-b="${b}" aria-pressed="${draft.preferred_brands.includes(b)}">${b}</button>`).join('')}</div></div>
+        <button class="btn btn-primary" type="submit"><i data-lucide="save"></i>บันทึกโปรไฟล์การเงิน</button>
+      </form>
+    </aside>
+    <section class="min-w-0 grid gap-5" id="results"></section>
+  </div>`;
+  updateResults();
+  updateDirty(savedPref);
+}
+
+function updateDirty(p) {
+  p = p || ensurePref(uid);
+  const t = $('#dirtyTag'); if (!t) return;
+  const same = num(p.monthly_income) === draft.monthly_income && num(p.existing_debt) === draft.existing_debt && num(p.down_payment_budget) === draft.down_payment_budget &&
+    num(p.installment_months) === draft.installment_months && (p.preferred_body_type || 'ไม่จำกัด') === draft.preferred_body_type && (p.usage_style || '') === draft.usage_style &&
+    (p.fuel_preference || 'ไม่จำกัด') === draft.fuel_preference && String(p.preferred_brands || BRANDS.join(',')).split(',').sort().join() === draft.preferred_brands.slice().sort().join();
+  t.hidden = same;
+}
+
+function updateResults() {
+  const host = $('#results'); if (!host) return;
+  const p = draft, cap = maxInstallment(p);
+  const all = db.cars.filter(c => p.preferred_brands.includes(c.brand)).map(c => evaluate(c, p));
+  const counts = { green: 0, yellow: 0, red: 0 }; all.forEach(r => counts[r.status]++);
+  const cmp = { score: (a, b) => b.score - a.score || a.inst - b.inst, inst: (a, b) => a.inst - b.inst, price: (a, b) => a.car.price - b.car.price }[sortBy];
+  const list = all.filter(r => statusFilter === 'all' || r.status === statusFilter).sort(cmp);
+  const page = list.slice(0, shown);
+  const inc = p.monthly_income, pct = v => inc > 0 ? Math.min(100, Math.max(0, (v / inc) * 100)) : 0;
+  const debtW = pct(p.existing_debt), capW = pct(cap), restW = Math.max(0, 100 - debtW - capW);
+  const nonRed = all.filter(r => r.status !== 'red').sort((x, y) => y.score - x.score || x.inst - y.inst);
+  const within = nonRed.filter(r => r.inst <= cap);
+  const ranked = within.concat(nonRed.filter(x => !within.includes(x)));
+  const best = ranked[0] || all.slice().sort((x, y) => x.inst - y.inst)[0] || null;
+  const bestOver = best && !nonRed.length;
+  const alts = bestOver ? [] : ranked.slice(1, 3);
+  const mySaved = new Set(db.saved_matches.filter(m => m.user_id === uid).map(m => m.car_id));
+
+  const summary = `
+  <div class="card p-5">
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div class="min-w-0">
+        <p class="eyebrow">ค่างวดสูงสุดที่แนะนำต่อเดือน</p>
+        <p class="text-4xl font-semibold tabular-nums mt-1">${baht(cap)}</p>
+        <p class="text-sm text-muted tabular-nums mt-1">(${baht(inc)} × 40%) − ${baht(p.existing_debt)} ภาระเดิม</p>
+      </div>
+      <dl class="grid grid-cols-3 gap-4 text-sm">
+        <div><dt class="text-muted text-xs">เงินดาวน์</dt><dd class="font-medium tabular-nums">${baht(p.down_payment_budget)}</dd></div>
+        <div><dt class="text-muted text-xs">ระยะเวลา</dt><dd class="font-medium tabular-nums">${p.installment_months} เดือน</dd></div>
+        <div><dt class="text-muted text-xs">ดอกเบี้ย (flat)</dt><dd class="font-medium tabular-nums">2.75%/ปี</dd></div>
+      </dl>
+    </div>
+    ${inc > 0 ? `
+    <div class="mt-4" role="img" aria-label="สัดส่วนเงินเดือน: ภาระเดิม ${debtW.toFixed(0)}% ค่างวดใหม่ที่แนะนำ ${capW.toFixed(0)}% ส่วนที่เหลือ ${restW.toFixed(0)}%">
+      <div class="flex h-3 rounded-full overflow-hidden bg-surface2">
+        <span style="width:${debtW}%;background:var(--muted)"></span><span style="width:${capW}%;background:var(--accent)"></span>
+      </div>
+      <div class="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs text-muted">
+        <span class="inline-flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-sm inline-block" style="background:var(--muted)"></i>ภาระเดิม ${debtW.toFixed(0)}%</span>
+        <span class="inline-flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-sm inline-block" style="background:var(--accent)"></i>ค่างวดใหม่ที่แนะนำ ${capW.toFixed(0)}%</span>
+        <span class="inline-flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-sm inline-block bg-surface2 border border-line"></i>ส่วนที่เหลือ ${restW.toFixed(0)}%</span>
+      </div>
+    </div>` : `<p class="mt-4 text-sm text-warn bg-warn-bg rounded-lg px-3 py-2">ยังไม่ได้กรอกเงินเดือน กรอกข้อมูลการเงินทางซ้ายเพื่อให้ระบบประเมินค่างวด</p>`}
+    ${inc > 0 && cap <= 0 ? `<p class="mt-3 text-sm text-bad bg-bad-bg rounded-lg px-3 py-2">ภาระผ่อนเดิมเกินกรอบ 40% ของเงินเดือนแล้ว รถทุกคันจะอยู่ในกลุ่มเกินงบแนะนำ</p>` : ''}
+  </div>`;
+
+  const chips = [['all', 'ทั้งหมด', all.length], ['green', 'ผ่อนสบาย', counts.green], ['yellow', 'ผ่อนพอดีตัว', counts.yellow], ['red', 'เกินงบแนะนำ', counts.red]]
+    .map(([k, l, n]) => `<button class="chip" data-act="filter" data-s="${k}" aria-pressed="${statusFilter === k}">${l} <span class="tabular-nums opacity-80">${n}</span></button>`).join('');
+
+  const u0 = userById(uid), first = String(u0?.full_name || '').split(' ')[0];
+  const hello = `<div class="flex flex-wrap items-end justify-between gap-2"><div><p class="eyebrow">ผลการจับคู่รถ</p><h1 class="text-2xl sm:text-3xl font-semibold" style="text-wrap:balance">สวัสดี คุณ${esc(first)}</h1></div>
+    <p class="text-sm text-muted max-w-sm sm:text-right">เรียงจากข้อมูล ${db.cars.length} รุ่นย่อย ปรับตามโปรไฟล์การเงินของคุณทันทีที่แก้ตัวเลข</p></div>`;
+  host.innerHTML = hello + summary + (best ? bestCard(best, mySaved.has(best.car.car_id), bestOver) : '') + (alts.length ? `<div><h2 class="sec mb-3"><i data-lucide="medal"></i>ตัวเลือกถัดไปที่น่าสนใจ</h2><div class="grid sm:grid-cols-2 gap-3">${alts.map(a => altCard(a, mySaved.has(a.car.car_id))).join('')}</div></div>` : '') + `
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h2 class="sec"><i data-lucide="list-ordered"></i>รถที่จับคู่ได้ <span class="text-muted font-normal text-base tabular-nums">${list.length} รุ่น · เรียงตามคะแนนจับคู่</span></h2>
+      <div class="flex flex-wrap items-center gap-2">${chips}
+        <label class="sr-only" for="s_sort">เรียงตาม</label>
+        <select class="field !w-auto !py-1.5 !text-sm" id="s_sort"><option value="score" ${sortBy === 'score' ? 'selected' : ''}>เรียง: คะแนนจับคู่</option><option value="inst" ${sortBy === 'inst' ? 'selected' : ''}>เรียง: ค่างวดต่ำสุด</option><option value="price" ${sortBy === 'price' ? 'selected' : ''}>เรียง: ราคาต่ำสุด</option></select></div>
+    </div>
+    ${list.length ? `<div class="grid sm:grid-cols-2 2xl:grid-cols-3 gap-4">${page.map(r => carCard(r, mySaved.has(r.car.car_id), best && r.car.car_id === best.car.car_id)).join('')}</div>` :
+      `<div class="card p-8 text-center text-muted">ไม่มีรถที่ตรงกับตัวกรองนี้ ลองเปลี่ยนแบรนด์หรือสถานะ</div>`}
+    ${list.length > shown ? `<button class="btn btn-line mx-auto" data-act="more"><i data-lucide="chevrons-down"></i>แสดงเพิ่มอีก ${Math.min(12, list.length - shown)} รุ่น (เหลือ ${list.length - shown})</button>` : ''}`;
+  renderCmpBar(); icons();
+}
+
+function meter(ratio) {
+  if (ratio === null) return '';
+  const pos = Math.min(ratio, 0.6) / 0.6 * 100;
+  return `<div class="mt-3" role="img" aria-label="ค่างวดคิดเป็น ${(ratio * 100).toFixed(0)}% ของเงินเดือน เทียบกับเกณฑ์ 30% และ 40%">
+    <div class="meter"><i style="width:50%;background:var(--good);opacity:.55"></i><i style="width:16.667%;background:var(--warn);opacity:.65"></i><i style="width:33.333%;background:var(--bad);opacity:.55"></i><span class="mk" style="left:${pos}%"></span></div>
+    <div class="tabular-nums" style="position:relative;height:1rem;font-size:.66rem;color:var(--muted);margin-top:.25rem"><span style="position:absolute;left:0">0%</span><span style="position:absolute;left:50%;transform:translateX(-50%)">30%</span><span style="position:absolute;left:66.667%;transform:translateX(-50%)">40%</span><span style="position:absolute;right:0">60%+</span></div></div>`;
+}
+function altCard(r, saved) {
+  const c = r.car, st = STATUS[r.status], inCmp = compare.includes(c.car_id);
+  return `<article class="card car p-3 grid grid-cols-[84px_minmax(0,1fr)] gap-3 items-center">
+    <div class="thumb rounded-lg grid place-items-center text-accent" style="aspect-ratio:auto;height:64px">${carSvg(c.body_type, 'width:92%')}</div>
+    <div class="min-w-0">
+      <p class="text-xs text-muted truncate">${esc(c.brand)} · ตรงใจ ${r.score}%</p>
+      <h3 class="font-semibold text-sm leading-snug truncate">${esc(c.model_name)} ${esc(c.sub_model)}</h3>
+      <p class="text-sm tabular-nums"><span class="font-semibold">${baht(r.inst)}</span><span class="text-muted">/เดือน</span> <span class="pill ${st.cls} !py-0 ml-1"><i class="dot"></i>${st.label}</span></p>
+    </div>
+    <div class="col-span-2 flex gap-2">
+      <button class="btn ${saved ? 'btn-line' : 'btn-primary'} btn-sm flex-1" data-act="save-match" data-id="${esc(c.car_id)}"><i data-lucide="heart"></i>${saved ? 'อัปเดต' : 'บันทึก'}</button>
+      <button class="btn btn-line btn-sm flex-1" data-act="cmp" data-id="${esc(c.car_id)}" aria-pressed="${inCmp}"><i data-lucide="${inCmp ? 'check' : 'scale'}"></i>${inCmp ? 'เลือกแล้ว' : 'เปรียบเทียบ'}</button>
+    </div></article>`;
+}
+function carCard(r, saved, isBest) {
+  const c = r.car, st = STATUS[r.status], inCmp = compare.includes(c.car_id);
+  const icon = c.body_type === 'รถกระบะ' ? 'truck' : /MPV|PPV/.test(c.body_type) ? 'bus' : 'car-front';
+  const real = c.image_url && !/example\.com/.test(c.image_url);
+  return `
+  <article class="card car overflow-hidden flex flex-col min-w-0">
+    <div class="thumb relative grid place-items-center text-accent overflow-hidden">
+      ${real ? `<img src="${esc(c.image_url)}" alt="" class="absolute inset-0 w-full h-full object-cover" onerror="this.remove()">` : ''}
+      ${carSvg(c.body_type)}
+      <span class="absolute left-3 top-3 pill bg-surface text-fg border border-line">${esc(c.brand)}</span>
+      <span class="absolute right-3 top-3 pill bg-accent text-on-accent tabular-nums">${isBest ? 'แนะนำ · ' : ''}${r.score}% ตรงใจ</span>
+    </div>
+    <div class="p-4 flex flex-col gap-3 flex-1">
+      <div class="min-w-0">
+        <h3 class="font-semibold leading-snug">${esc(c.model_name)} <span class="font-normal text-muted">${esc(c.sub_model)}</span></h3>
+        <p class="text-xl font-semibold tabular-nums mt-0.5">${baht(c.price)}</p>
+      </div>
+      <p class="text-xs text-muted flex flex-wrap gap-x-3 gap-y-1"><span>${esc(c.body_type)}</span><span>${esc(c.fuel_type)}</span><span>${c.seats} ที่นั่ง</span></p>
+      <p class="text-sm text-muted clamp2">${esc(c.highlights)}</p>
+      <div class="rounded-lg bg-surface2 p-3 mt-auto">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <span class="text-xs text-muted">ค่างวด ${draft.installment_months} เดือน</span>
+          <span class="pill ${st.cls}"><i class="dot"></i>${st.label}</span>
+        </div>
+        <p class="text-2xl font-semibold tabular-nums">${baht(r.inst)}<span class="text-sm font-normal text-muted"> /เดือน</span></p>
+        <p class="text-xs text-muted tabular-nums">ดาวน์ ${baht(draft.down_payment_budget)} · ${r.ratio === null ? '—' : (r.ratio * 100).toFixed(0) + '% ของเงินเดือน'}</p>
+        ${meter(r.ratio)}
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button class="btn ${saved ? 'btn-line' : 'btn-primary'} btn-sm" data-act="save-match" data-id="${esc(c.car_id)}"><i data-lucide="heart"></i>${saved ? 'อัปเดตที่บันทึก' : 'บันทึกผลจับคู่'}</button>
+        <button class="btn btn-line btn-sm ${inCmp ? '!border-[var(--accent)] !text-accent' : ''}" data-act="cmp" data-id="${esc(c.car_id)}" aria-pressed="${inCmp}"><i data-lucide="${inCmp ? 'check' : 'scale'}"></i>${inCmp ? 'เลือกแล้ว' : 'เปรียบเทียบ'}</button>
+        <button class="btn btn-line btn-sm col-span-2" data-act="quote" data-id="${esc(c.car_id)}"><i data-lucide="calendar-check"></i>ขอใบเสนอราคา / นัดทดลองขับ</button>
+      </div>
+    </div>
+  </article>`;
+}
+
+function bestReasons(r) {
+  const c = r.car, p = draft, out = [];
+  const cap = maxInstallment(p);
+  out.push(r.ratio === null ? 'ยังไม่มีเงินเดือนให้ประเมิน' : `ค่างวด ${baht(r.inst)} คิดเป็น ${(r.ratio * 100).toFixed(0)}% ของเงินเดือน${cap > 0 ? ` (กรอบแนะนำ ${baht(cap)})` : ''}`);
+  if (p.preferred_body_type && p.preferred_body_type !== 'ไม่จำกัด' && bodyScore(p.preferred_body_type, c) === 1) out.push(`ตรงประเภทรถที่สนใจ: ${c.body_type}`);
+  if (p.fuel_preference && p.fuel_preference !== 'ไม่จำกัด' && fuelScore(p.fuel_preference, c) === 1) out.push(`ตรงระบบเชื้อเพลิง: ${c.fuel_type}`);
+  if (p.usage_style && usageScore(p.usage_style, c) >= 0.8) out.push('เข้ากับสไตล์การใช้งานที่เลือก');
+  return out;
+}
+function bestCard(r, saved, over) {
+  const c = r.car, st = STATUS[r.status], inCmp = compare.includes(c.car_id);
+  const icon = c.body_type === 'รถกระบะ' ? 'truck' : /MPV|PPV/.test(c.body_type) ? 'bus' : 'car-front';
+  return `
+  <article class="card p-5 grid gap-5 md:grid-cols-[minmax(0,260px)_minmax(0,1fr)]" style="border-color:var(--accent);border-width:2px" aria-label="รถที่ระบบแนะนำ">
+    <div class="thumb grid place-items-center text-accent rounded-lg relative" style="aspect-ratio:auto;min-height:170px;padding:1.5rem 1rem">
+      ${carSvg(c.body_type, 'width:88%;max-height:90%')}
+      <span class="absolute left-3 top-3 pill bg-surface text-fg border border-line">${esc(c.brand)}</span>
+    </div>
+    <div class="min-w-0 grid gap-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="pill bg-accent text-on-accent"><i data-lucide="award"></i>${over ? 'ใกล้งบที่สุด' : 'ระบบแนะนำ อันดับ 1'}</span>
+        <span class="pill ${st.cls}"><i class="dot"></i>${st.label}</span>
+        <span class="text-sm text-muted tabular-nums">คะแนนจับคู่ ${r.score}%</span>
+      </div>
+      <div>
+        <h2 class="text-2xl font-semibold leading-snug">${esc(c.brand)} ${esc(c.model_name)} <span class="font-normal text-muted">${esc(c.sub_model)}</span></h2>
+      </div>
+      <dl class="grid grid-cols-3 gap-2 tabular-nums">
+        <div class="stat"><dt>ราคารถ</dt><dd>${baht(c.price)}</dd></div>
+        <div class="stat"><dt>ค่างวด × ${draft.installment_months}</dt><dd class="text-accent">${baht(r.inst)}</dd></div>
+        <div class="stat"><dt>เงินดาวน์</dt><dd>${baht(draft.down_payment_budget)}</dd></div>
+      </dl>
+      ${meter(r.ratio)}
+      ${!over && maxInstallment(draft) > 0 && r.inst > maxInstallment(draft) ? `<p class="text-sm text-warn bg-warn-bg rounded-lg px-3 py-2">ค่างวดสูงกว่ากรอบแนะนำเล็กน้อย แต่ยังไม่เกิน 40% ของเงินเดือนเมื่อไม่รวมภาระเดิม</p>` : ''}
+      ${over ? `<p class="text-sm text-bad bg-bad-bg rounded-lg px-3 py-2">ไม่มีรุ่นไหนอยู่ในกรอบงบแนะนำ ระบบจึงเลือกรุ่นที่ค่างวดต่ำสุด ลองเพิ่มเงินดาวน์หรือขยายระยะเวลาผ่อน</p>` : ''}
+      <ul class="text-sm grid gap-1">${bestReasons(r).map(x => `<li class="flex gap-2"><i data-lucide="check" class="text-good mt-1"></i><span>${esc(x)}</span></li>`).join('')}</ul>
+      <p class="text-sm text-muted">${esc(c.highlights)}</p>
+      <div class="flex flex-wrap gap-2">
+        <button class="btn ${saved ? 'btn-line' : 'btn-primary'}" data-act="save-match" data-id="${esc(c.car_id)}"><i data-lucide="heart"></i>${saved ? 'อัปเดตที่บันทึก' : 'บันทึกผลจับคู่'}</button>
+        <button class="btn btn-line" data-act="cmp" data-id="${esc(c.car_id)}" aria-pressed="${inCmp}"><i data-lucide="${inCmp ? 'check' : 'scale'}"></i>${inCmp ? 'เลือกแล้ว' : 'เปรียบเทียบ'}</button>
+        <button class="btn btn-line" data-act="quote" data-id="${esc(c.car_id)}"><i data-lucide="calendar-check"></i>ขอใบเสนอราคา / นัดทดลองขับ</button>
+      </div>
+    </div>
+  </article>`;
+}
+
+/* ───────── compare ───────── */
+function renderCmpBar() {
+  const host = $('#cmpHost');
+  if (!compare.length || !uid || view !== 'dashboard') { host.innerHTML = ''; return; }
+  host.innerHTML = `<div class="cmpbar"><div class="gut"><div class="wrap flex flex-wrap items-center gap-2">
+    <span class="text-sm mr-1">เปรียบเทียบ <span class="tabular-nums">${compare.length}/3</span></span>
+    ${compare.map(id => { const c = carById(id); return c ? `<span class="pill bg-accent text-on-accent">${esc(c.model_name)} ${esc(c.sub_model)}<button class="ml-1" data-act="cmp" data-id="${esc(id)}" aria-label="เอาออก"><i data-lucide="x"></i></button></span>` : ''; }).join('')}
+    <span class="ml-auto flex gap-2"><button class="btn btn-nav btn-sm" data-act="clear-cmp">ล้าง</button>
+    <button class="btn btn-primary btn-sm" data-act="open-compare" ${compare.length < 2 ? 'disabled style="opacity:.5;cursor:not-allowed"' : ''}><i data-lucide="columns-3"></i>เปิดตารางเปรียบเทียบ</button></span>
+  </div></div></div>`;
+  icons();
+}
+function openCompare() {
+  const rows = compare.map(id => carById(id)).filter(Boolean).map(c => evaluate(c, draft));
+  const minInst = Math.min(...rows.map(r => r.inst)), minPrice = Math.min(...rows.map(r => r.car.price)), maxScore = Math.max(...rows.map(r => r.score));
+  const row = (label, fn, best) => `<tr><th scope="row">${label}</th>${rows.map(r => `<td class="${best && best(r) ? 'best' : ''}">${fn(r)}</td>`).join('')}</tr>`;
+  openModal(`
+    <div class="flex items-center justify-between gap-3 mb-4"><h2 class="text-lg font-semibold">เปรียบเทียบรถ ${rows.length} คัน</h2><button class="btn btn-line btn-sm" data-act="close-modal" aria-label="ปิด"><i data-lucide="x"></i></button></div>
+    <p class="text-sm text-muted mb-3 tabular-nums">คำนวณจากเงินดาวน์ ${baht(draft.down_payment_budget)} ผ่อน ${draft.installment_months} เดือน · ช่องสีเขียวคือค่าที่ดีที่สุดในแถว</p>
+    <div style="overflow-x:auto"><table class="tbl">
+      <tr><th></th>${rows.map(r => `<td><div class="font-semibold">${esc(r.car.brand)} ${esc(r.car.model_name)}</div><div class="text-muted text-sm">${esc(r.car.sub_model)}</div></td>`).join('')}</tr>
+      ${row('ราคา', r => `<span class="tabular-nums font-medium">${baht(r.car.price)}</span>`, r => r.car.price === minPrice)}
+      ${row('ค่างวด/เดือน', r => `<span class="tabular-nums font-semibold">${baht(r.inst)}</span>`, r => r.inst === minInst)}
+      ${row('% ของเงินเดือน', r => `<span class="tabular-nums">${r.ratio === null ? '—' : (r.ratio * 100).toFixed(1) + '%'}</span>`)}
+      ${row('สถานะ', r => `<span class="pill ${STATUS[r.status].cls}"><i class="dot"></i>${STATUS[r.status].label}</span>`)}
+      ${row('คะแนนจับคู่', r => `<span class="tabular-nums font-medium">${r.score}%</span>`, r => r.score === maxScore)}
+      ${row('ประเภทรถ', r => esc(r.car.body_type))}
+      ${row('เชื้อเพลิง', r => esc(r.car.fuel_type))}
+      ${row('จำนวนที่นั่ง', r => `<span class="tabular-nums">${r.car.seats}</span>`)}
+      ${row('จุดเด่น', r => `<span class="text-sm">${esc(r.car.highlights)}</span>`)}
+    </table></div>`, 'max-w-4xl');
+}
+
+/* ───────── modals ───────── */
+function openModal(html, width) {
+  $('#modalHost').innerHTML = `<div class="overlay" data-act="overlay"><div class="panel p-5 sm:p-6 ${width || 'max-w-lg'}" role="dialog" aria-modal="true">${html}</div></div>`;
+  icons();
+  const f = $('#modalHost').querySelector('input,select,textarea,button'); if (f) f.focus({ preventScroll: true });
+}
+const closeModal = () => { $('#modalHost').innerHTML = ''; };
+
+function openQuote(carId) {
+  const c = carById(carId), u = userById(uid), r = evaluate(c, draft);
+  openModal(`
+    <div class="flex items-start justify-between gap-3 mb-4"><div><h2 class="text-lg font-semibold">ขอใบเสนอราคา / นัดทดลองขับ</h2>
+      <p class="text-sm text-muted">${esc(c.brand)} ${esc(c.model_name)} ${esc(c.sub_model)} · ${baht(c.price)} · ค่างวด ${baht(r.inst)}/เดือน</p></div>
+      <button class="btn btn-line btn-sm" data-act="close-modal" aria-label="ปิด"><i data-lucide="x"></i></button></div>
+    <form id="quoteForm" class="grid gap-3" novalidate data-car="${esc(carId)}">
+      <div class="seg w-full" id="q_type"><button type="button" class="flex-1" data-act="q-type" data-v="ใบเสนอราคา" aria-pressed="true">ขอใบเสนอราคา</button><button type="button" class="flex-1" data-act="q-type" data-v="ทดลองขับ" aria-pressed="false">นัดทดลองขับ</button></div>
+      <div class="grid sm:grid-cols-2 gap-3">
+        <div><label class="lbl" for="q_name">ชื่อ-นามสกุล</label><input class="field" id="q_name" value="${esc(u?.full_name || '')}"></div>
+        <div><label class="lbl" for="q_phone">เบอร์โทรติดต่อกลับ</label><input class="field" id="q_phone" type="tel" value="${esc(u?.phone || '')}"></div>
+      </div>
+      <div class="grid sm:grid-cols-2 gap-3">
+        <div><label class="lbl" for="q_date">วันที่สะดวก</label><input class="field" id="q_date" type="date"></div>
+        <div><label class="lbl" for="q_time">ช่วงเวลา</label><select class="field" id="q_time"><option>ช่วงเช้า (9:00–12:00)</option><option>ช่วงบ่าย (13:00–17:00)</option><option>หลังเลิกงาน (17:00–19:00)</option></select></div>
+      </div>
+      <div><label class="lbl" for="q_note">หมายเหตุ</label><textarea class="field" id="q_note" rows="2" placeholder="เช่น ต้องการสีที่สนใจ หรือสอบถามโปรโมชันดาวน์"></textarea></div>
+      <p id="qErr" class="text-sm text-bad" hidden role="alert"></p>
+      <button class="btn btn-primary" type="submit"><i data-lucide="send"></i>ส่งคำขอ</button>
+      <p class="text-xs text-muted">เวอร์ชันต้นแบบ: คำขอถูกบันทึกในเบราว์เซอร์นี้ ยังไม่ได้ส่งถึงโชว์รูมจริง</p>
+    </form>`);
+}
+
+function openImport() {
+  openModal(`
+    <div class="flex items-start justify-between gap-3 mb-4"><div><h2 class="text-lg font-semibold">จัดการฐานข้อมูล</h2>
+      <p class="text-sm text-muted">ระบบเก็บ 4 ตารางไว้ในเบราว์เซอร์นี้ (localStorage)</p></div>
+      <button class="btn btn-line btn-sm" data-act="close-modal" aria-label="ปิด"><i data-lucide="x"></i></button></div>
+    <dl class="grid grid-cols-4 gap-2 text-center mb-4">
+      ${[['users', db.users.length], ['user_preferences', db.user_preferences.length], ['cars', db.cars.length], ['saved_matches', db.saved_matches.length]].map(([k, n]) => `<div class="card p-2 min-w-0"><dt class="text-[10px] text-muted break-all leading-tight">${k}</dt><dd class="font-semibold tabular-nums">${n}</dd></div>`).join('')}
+    </dl>
+    <p class="eyebrow mb-2">นำเข้าไฟล์ .xlsx</p>
+    <p class="text-sm text-muted mb-2">ไฟล์ต้องมีแท็บชื่อ users, user_preferences, cars, saved_matches (แท็บอื่นจะถูกข้าม)</p>
+    <div class="seg w-full mb-3" id="i_mode"><button type="button" class="flex-1" data-act="i-mode" data-v="replace" aria-pressed="true">แทนที่ทั้งหมด</button><button type="button" class="flex-1" data-act="i-mode" data-v="merge" aria-pressed="false">อัปเดต (รวมตามรหัส)</button></div>
+    <label class="card p-5 grid place-items-center text-center gap-1 cursor-pointer border-dashed" id="dropZone">
+      <i data-lucide="upload" style="width:1.6rem;height:1.6rem"></i><span class="font-medium">เลือกไฟล์ หรือวางไฟล์ที่นี่</span><span class="text-xs text-muted">.xlsx</span>
+      <input type="file" id="i_file" accept=".xlsx,.xls" class="sr-only">
+    </label>
+    <p id="iMsg" class="text-sm mt-3" hidden role="status"></p>
+    <div class="flex flex-wrap gap-2 mt-5 pt-4 border-t border-line">
+      <button class="btn btn-line btn-sm" data-act="export-all"><i data-lucide="download"></i>ส่งออกฐานข้อมูลทั้งหมด</button>
+      <button class="btn btn-danger btn-sm ml-auto" data-act="reset-db"><i data-lucide="rotate-ccw"></i>คืนค่าข้อมูลตัวอย่าง</button>
+    </div>`);
+  window.__importMode = 'replace';
+}
+
+/* ───────── import / export ───────── */
+const NUM_FIELDS = { cars: ['price', 'seats'], user_preferences: ['monthly_income', 'existing_debt', 'down_payment_budget', 'installment_months'], saved_matches: ['calculated_down_payment', 'calculated_installment', 'installment_months', 'match_score'] };
+const PK = { users: 'user_id', user_preferences: 'pref_id', cars: 'car_id', saved_matches: 'match_id' };
+function readSheet(wb, name) {
+  const real = wb.SheetNames.find(n => n.trim().toLowerCase() === name);
+  if (!real) return null;
+  const pk = PK[name];
+  const rows = XLSX.utils.sheet_to_json(wb.Sheets[real], { defval: null }).filter(r => r[pk] && r[pk] !== pk);
+  return rows.map(r => {
+    const o = {}; Object.keys(r).forEach(k => { const key = k.trim(); o[key] = r[k]; });
+    (NUM_FIELDS[name] || []).forEach(f => { if (o[f] !== null && o[f] !== undefined && o[f] !== '') o[f] = num(o[f]); });
+    if (name === 'users') o.created_at = o.created_at ? String(o.created_at) : nowStr();
+    return o;
+  });
+}
+async function importFile(file) {
+  const msg = $('#iMsg'); const say = (t, bad) => { if (!msg) return; msg.hidden = false; msg.className = 'text-sm mt-3 ' + (bad ? 'text-bad' : 'text-good'); msg.textContent = t; };
+  if (!window.XLSX) return say('โหลดไลบรารี SheetJS ไม่สำเร็จ ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต', true);
+  try {
+    const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+    const found = {}; const missing = [];
+    Object.keys(PK).forEach(n => { const r = readSheet(wb, n); if (r) found[n] = r; else missing.push(n); });
+    if (!Object.keys(found).length) return say('ไม่พบแท็บ users, user_preferences, cars หรือ saved_matches ในไฟล์นี้', true);
+    if (found.cars) {
+      const before = found.cars.length;
+      found.cars = found.cars.filter(c => BRANDS.includes(c.brand) && num(c.price) > 0);
+      var skipped = before - found.cars.length;
+    }
+    const mode = window.__importMode || 'replace', next = clone(db);
+    Object.keys(found).forEach(n => {
+      if (mode === 'replace') next[n] = found[n];
+      else { const m = new Map(next[n].map(r => [r[PK[n]], r])); found[n].forEach(r => m.set(r[PK[n]], { ...(m.get(r[PK[n]]) || {}), ...r })); next[n] = [...m.values()]; }
+    });
+    const cmap = new Map(next.cars.map(c => [c.car_id, c]));
+    next.saved_matches.forEach(m => {
+      const c = cmap.get(m.car_id);
+      if (c && (m.calculated_installment === null || m.calculated_installment === undefined || m.calculated_installment === '')) m.calculated_installment = calcInstallment(c.price, num(m.calculated_down_payment), num(m.installment_months) || 72);
+    });
+    next.user_preferences.forEach(p => { if (!p.installment_months) p.installment_months = 72; });
+    db = next; db.leads = db.leads || []; persist();
+    if (uid && !userById(uid)) { uid = null; store.del(SES); view = 'auth'; }
+    compare = compare.filter(id => carById(id));
+    if (uid) makeDraft();
+    render();
+    const parts = Object.keys(found).map(n => `${n} ${found[n].length}`).join(', ');
+    openImport(); window.__importMode = mode;
+    const m2 = $('#iMsg'); m2.hidden = false; m2.className = 'text-sm mt-3 text-good';
+    m2.textContent = `นำเข้าสำเร็จ (${mode === 'replace' ? 'แทนที่' : 'อัปเดต'}): ${parts}` + (missing.length ? ` · ไม่พบแท็บ ${missing.join(', ')}` : '') + (skipped ? ` · ข้ามรถ ${skipped} แถวที่ไม่ใช่ 3 แบรนด์หรือไม่มีราคา` : '');
+    $('#i_mode').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === mode));
+  } catch (e) { say('อ่านไฟล์ไม่สำเร็จ: ' + (e.message || 'รูปแบบไฟล์ไม่ถูกต้อง'), true); }
+}
+async function saveWorkbook(wb, filename) {
+  try {
+    let dl = null;
+    if (window.claude && window.claude.use) dl = await window.claude.use('downloads').catch(() => null);
+    if (dl) {
+      const data = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+      await dl.save({ filename, data });
+      toast('ส่งออกไฟล์แล้ว');
+    } else { XLSX.writeFile(wb, filename); toast('ส่งออกไฟล์แล้ว'); }
+  } catch (e) { if (!e || e.code !== 'declined') toast('ส่งออกไฟล์ไม่สำเร็จ'); }
+}
+function exportAll() {
+  if (!window.XLSX) return toast('ยังโหลดไลบรารี Excel ไม่เสร็จ');
+  const wb = XLSX.utils.book_new();
+  const prefs = db.user_preferences.map(p => ({ ...p, preferred_brands: Array.isArray(p.preferred_brands) ? p.preferred_brands.join(',') : p.preferred_brands }));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(db.users), 'users');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(prefs), 'user_preferences');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(db.cars), 'cars');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(db.saved_matches), 'saved_matches');
+  saveWorkbook(wb, 'Car_Matching_Database_export.xlsx');
+}
+function exportSaved() {
+  if (!window.XLSX) return toast('ยังโหลดไลบรารี Excel ไม่เสร็จ');
+  const rows = db.saved_matches.filter(m => m.user_id === uid).map(m => { const c = carById(m.car_id) || {}; return {
+    match_id: m.match_id, car_id: m.car_id, brand: c.brand, model_name: c.model_name, sub_model: c.sub_model, price: c.price,
+    calculated_down_payment: m.calculated_down_payment, calculated_installment: m.calculated_installment, installment_months: m.installment_months, match_score: m.match_score }; });
+  if (!rows.length) return toast('ยังไม่มีรายการที่บันทึกไว้');
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'saved_matches');
+  saveWorkbook(wb, `saved_matches_${uid}.xlsx`);
+}
+
+/* ───────── saved view ───────── */
+function renderSaved() {
+  const p = ensurePref(uid), income = num(p.monthly_income);
+  const list = db.saved_matches.filter(m => m.user_id === uid);
+  const body = list.length ? list.map(m => {
+    const c = carById(m.car_id), st = STATUS[statusOf(num(m.calculated_installment), income)], armed = delArmed === m.match_id;
+    return `<article class="card p-4 grid gap-3 sm:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))_auto] sm:items-center">
+      <div class="min-w-0">${c ? `<p class="eyebrow">${esc(c.brand)}</p><h3 class="font-semibold leading-snug">${esc(c.model_name)} <span class="font-normal text-muted">${esc(c.sub_model)}</span></h3><p class="tabular-nums text-sm text-muted">${baht(c.price)}</p>` : `<h3 class="font-semibold">ไม่พบข้อมูลรถ ${esc(m.car_id)}</h3><p class="text-sm text-muted">รถคันนี้ไม่อยู่ในตาราง cars ปัจจุบัน</p>`}</div>
+      <div><p class="text-xs text-muted">ค่างวด</p><p class="font-semibold tabular-nums">${baht(num(m.calculated_installment))}<span class="text-xs text-muted font-normal"> × ${m.installment_months}</span></p><span class="pill ${st.cls} mt-1"><i class="dot"></i>${st.label}</span></div>
+      <div><p class="text-xs text-muted">เงินดาวน์</p><p class="font-medium tabular-nums">${baht(num(m.calculated_down_payment))}</p></div>
+      <div><p class="text-xs text-muted">คะแนนจับคู่</p><p class="font-semibold tabular-nums text-accent">${num(m.match_score)}%</p></div>
+      <button class="btn ${armed ? 'btn-danger' : 'btn-line'} btn-sm" data-act="del-match" data-id="${esc(m.match_id)}"><i data-lucide="trash-2"></i>${armed ? 'ยืนยันลบ' : 'ลบ'}</button>
+    </article>`;
+  }).join('') : `<div class="card p-10 text-center"><p class="font-medium">ยังไม่มีรถที่บันทึกไว้</p><p class="text-sm text-muted mt-1">กดปุ่ม "บันทึกผลจับคู่" บนการ์ดรถในหน้าแดชบอร์ด</p><button class="btn btn-primary mt-4" data-act="home">ไปที่ผลการจับคู่</button></div>`;
+  $('#app').innerHTML = `<div class="grid gap-4 max-w-5xl mx-auto">
+    <div class="flex flex-wrap items-end justify-between gap-3"><div><p class="eyebrow">saved_matches</p><h1 class="text-2xl font-semibold">ประวัติที่บันทึกไว้ <span class="text-muted text-lg font-normal tabular-nums">${list.length} รายการ</span></h1></div>
+    <div class="flex gap-2"><button class="btn btn-line" data-act="home"><i data-lucide="arrow-left"></i>กลับไปจับคู่</button><button class="btn btn-primary" data-act="export-saved"><i data-lucide="download"></i>ส่งออกเป็น Excel</button></div></div>
+    <p class="text-sm text-muted">ป้ายสถานะคำนวณจากเงินเดือนปัจจุบันในโปรไฟล์ของคุณ (${baht(income)})</p>${body}</div>`;
+}
+
+/* ───────── router ───────── */
+function render() {
+  if (!uid && view !== 'auth') view = 'auth';
+  renderNav();
+  if (view === 'auth') { $('#app').innerHTML = ''; renderAuth(); }
+  else if (view === 'saved') renderSaved();
+  else { if (!draft) makeDraft(); renderDashboard(); }
+  renderCmpBar(); icons();
+}
+
+/* ───────── events ───────── */
+document.addEventListener('click', async e => {
+  const t = e.target.closest('[data-act]'); if (!t) return;
+  const a = t.dataset.act, id = t.dataset.id;
+  if (a === 'overlay') { if (e.target === t) closeModal(); return; }
+  switch (a) {
+    case 'theme': toggleTheme(); break;
+    case 'home': if (uid) { view = 'dashboard'; render(); window.scrollTo(0, 0); } else { view = 'auth'; render(); } break;
+    case 'go-auth': view = 'auth'; render(); break;
+    case 'tab-login': authTab = 'login'; renderAuth(); icons(); break;
+    case 'tab-register': authTab = 'register'; renderAuth(); icons(); break;
+    case 'sample-login': loginAs(t.dataset.uid); break;
+    case 'sample-other': loginAs($('#otherUser').value); break;
+    case 'logout': uid = null; draft = null; compare = []; store.del(SES); view = 'auth'; authTab = 'login'; render(); window.scrollTo(0, 0); break;
+    case 'nav-profile': view = 'dashboard'; profileOpen = true; if (!draft) makeDraft(); render(); window.scrollTo(0, 0); setTimeout(() => $('#f_income')?.focus({ preventScroll: true }), 0); break;
+    case 'nav-saved': view = 'saved'; delArmed = null; render(); window.scrollTo(0, 0); break;
+    case 'toggle-profile': profileOpen = !profileOpen; $('#prefForm').classList.toggle('hidden', !profileOpen); $('#prefForm').classList.toggle('block', profileOpen); t.setAttribute('aria-expanded', profileOpen); break;
+    case 'set-months': draft.installment_months = Number(t.dataset.m); $('#f_months').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.m) === draft.installment_months)); updateResults(); updateDirty(); break;
+    case 'toggle-brand': {
+      const b = t.dataset.b, cur = draft.preferred_brands;
+      if (cur.includes(b)) { if (cur.length === 1) { toast('ต้องเลือกอย่างน้อย 1 แบรนด์'); break; } draft.preferred_brands = cur.filter(x => x !== b); } else draft.preferred_brands = BRANDS.filter(x => cur.includes(x) || x === b);
+      t.setAttribute('aria-pressed', draft.preferred_brands.includes(b)); updateResults(); updateDirty(); break;
+    }
+    case 'more': shown += 12; updateResults(); break;
+    case 'filter': shown = 12; statusFilter = t.dataset.s; updateResults(); break;
+    case 'save-match': saveMatch(id); break;
+    case 'cmp':
+      if (compare.includes(id)) compare = compare.filter(x => x !== id);
+      else if (compare.length >= 3) { toast('เปรียบเทียบได้สูงสุด 3 คัน'); break; } else compare.push(id);
+      updateResults(); break;
+    case 'clear-cmp': compare = []; updateResults(); break;
+    case 'open-compare': if (compare.length >= 2) openCompare(); break;
+    case 'quote': openQuote(id); break;
+    case 'q-type': $('#q_type').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === t)); break;
+    case 'close-modal': closeModal(); break;
+    case 'open-import': openImport(); break;
+    case 'i-mode': window.__importMode = t.dataset.v; $('#i_mode').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === t)); break;
+    case 'export-all': exportAll(); break;
+    case 'export-saved': exportSaved(); break;
+    case 'reset-db':
+      if (t.dataset.armed !== '1') { t.dataset.armed = '1'; t.lastChild.textContent = 'กดอีกครั้งเพื่อยืนยัน'; break; }
+      db = clone(SEED); db.leads = []; persist(); if (uid && !userById(uid)) { uid = null; store.del(SES); view = 'auth'; }
+      compare = []; draft = null; closeModal(); render(); toast('คืนค่าข้อมูลตัวอย่างแล้ว'); break;
+    case 'del-match':
+      if (delArmed !== id) { delArmed = id; renderSaved(); icons(); break; }
+      db.saved_matches = db.saved_matches.filter(m => m.match_id !== id); delArmed = null; persist(); render(); toast('ลบรายการแล้ว'); break;
+  }
+});
+
+document.addEventListener('submit', async e => {
+  e.preventDefault();
+  const id = e.target.id;
+  if (id === 'loginForm') doLogin();
+  else if (id === 'regForm') doRegister();
+  else if (id === 'prefForm') {
+    const p = ensurePref(uid);
+    Object.assign(p, { monthly_income: draft.monthly_income, existing_debt: draft.existing_debt, down_payment_budget: draft.down_payment_budget, installment_months: draft.installment_months,
+      preferred_body_type: draft.preferred_body_type, usage_style: draft.usage_style, fuel_preference: draft.fuel_preference, preferred_brands: draft.preferred_brands.join(',') });
+    persist(); updateDirty(p); toast('บันทึกโปรไฟล์การเงินแล้ว');
+  } else if (id === 'quoteForm') {
+    const name = $('#q_name').value.trim(), phone = $('#q_phone').value.trim(), date = $('#q_date').value, err = $('#qErr');
+    if (!name || !phone) { err.textContent = 'กรอกชื่อและเบอร์โทรติดต่อกลับ'; err.hidden = false; return; }
+    const kind = $('#q_type').querySelector('[aria-pressed="true"]').dataset.v;
+    db.leads = db.leads || [];
+    db.leads.push({ lead_id: nextId('LEAD', db.leads, 'lead_id'), user_id: uid, car_id: e.target.dataset.car, type: kind, name, phone, preferred_date: date, preferred_time: $('#q_time').value, note: $('#q_note').value.trim(), created_at: nowStr() });
+    persist(); closeModal(); toast(`บันทึกคำขอ${kind}แล้ว`);
+  }
+});
+
+document.addEventListener('input', e => {
+  const t = e.target; if (!t.closest || !t.closest('#prefForm')) return;
+  if (t.id === 'f_income') draft.monthly_income = num(t.value);
+  else if (t.id === 'f_debt') draft.existing_debt = num(t.value);
+  else if (t.id === 'f_down') { draft.down_payment_budget = num(t.value); const r = $('#f_down_r'); if (r) r.value = draft.down_payment_budget; }
+  else if (t.id === 'f_down_r') { draft.down_payment_budget = num(t.value); $('#f_down').value = draft.down_payment_budget; }
+  else return;
+  updateResults(); updateDirty();
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.id === 's_sort') { sortBy = t.value; shown = 12; updateResults(); return; }
+  if (t.id === 'f_body') draft.preferred_body_type = t.value;
+  else if (t.id === 'f_fuel') draft.fuel_preference = t.value;
+  else if (t.dataset && t.dataset.use !== undefined) draft.usage_style = USAGES.filter((u, i) => $('#f_use' + i).checked).join(', ');
+  else if (t.id === 'i_file') { if (t.files[0]) importFile(t.files[0]); return; }
+  else return;
+  updateResults(); updateDirty();
+});
+document.addEventListener('dragover', e => { if (e.target.closest && e.target.closest('#dropZone')) e.preventDefault(); });
+document.addEventListener('drop', e => { if (e.target.closest && e.target.closest('#dropZone')) { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) importFile(f); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#modalHost').firstChild) closeModal(); });
+
+function saveMatch(carId) {
+  const c = carById(carId); if (!c) return;
+  const r = evaluate(c, draft);
+  const rec = { calculated_down_payment: draft.down_payment_budget, calculated_installment: r.inst, installment_months: draft.installment_months, match_score: r.score };
+  const ex = db.saved_matches.find(m => m.user_id === uid && m.car_id === carId);
+  if (ex) { Object.assign(ex, rec); toast('อัปเดตรายการที่บันทึกไว้แล้ว'); }
+  else { db.saved_matches.push({ match_id: nextId('MCH', db.saved_matches, 'match_id'), user_id: uid, car_id: carId, ...rec }); toast(`บันทึก ${c.model_name} ${c.sub_model} แล้ว`); }
+  persist(); renderNav(); updateResults(); icons();
+}
+
+render();
+window.addEventListener('load', icons);
+</script>
+</body></html>
